@@ -130,7 +130,9 @@
     var blob = await new Promise(function (ok) { r.canvas.toBlob(ok, 'image/jpeg', 0.92); });
     var jpeg = new Uint8Array(await blob.arrayBuffer());
     var pdf = makePdf(jpeg, r.canvas.width, r.canvas.height);
-    return new File([pdf], 'Uctenka-' + r.no + '.pdf', { type: 'application/pdf' });
+    var f = new File([pdf], 'Uctenka-' + r.no + '.pdf', { type: 'application/pdf' });
+    f.image = new File([blob], 'Uctenka-' + r.no + '.jpg', { type: 'image/jpeg' });
+    return f;
   }
   window.UctenkaPDF = { build: build };
 })();

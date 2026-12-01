@@ -5,7 +5,7 @@
   var TYPES=[{k:'smrk',n:'Smrk stříbrný'},{k:'jedle',n:'Jedle kavkazská'}];
   var SIZES=[{k:'s',n:'do 150 cm'},{k:'m',n:'150–200 cm'},{k:'l',n:'200–230 cm'},{k:'xl',n:'nad 230 cm'}];
   var PAY={cash:'hotově',card:'karta',qr:'QR'};
-  var CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[];
+  var APP_VER='10', CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[];
   var $=function(id){return document.getElementById(id)};
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a]);}
     (kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e;}
@@ -349,18 +349,21 @@
       if(e&&e.name==='NotAllowedError')return 'again';
       try{await navigator.share({files:[f]});return ''}catch(e2){if(e2&&e2.name==='AbortError')return '';if(e2&&e2.name==='NotAllowedError')return 'again';
         return 'Sdílení souboru se nepovedlo ('+(e2&&e2.name||'?')+', canShare: '+cs+'). Pošli zatím odkaz tlačítkem níž.'}}}
-  async function pdfClick(){if(!rcSale||!sb||pdfBusy)return;var b=$('rc-pdf');
-    var v=$('rc-contact').value.trim();var copied=false;
-    if(v){try{await navigator.clipboard.writeText(contactKind(v)==='sms'?v.replace(/\s+/g,''):v);copied=true}catch(e){}}
-    var hint=copied?'Adresa / číslo zákazníka je zkopírované – v aplikaci ho vlož do příjemce (podrž prst → Vložit).':'';
-    if(pdfFile){var r=await sharePdf(pdfFile.file,pdfFile.sale);pdfNote(r==='again'?'Ťukni ještě jednou na Odeslat PDF.':(r||hint));return}
-    pdfBusy=true;b.disabled=true;b.textContent='Připravuji PDF…';pdfNote('');
-    try{var s=await prepare(rcSale);if(!s)throw 0;var items=basketOf(s);
+  function withWatch(p,ms,onSlow){var t=setTimeout(onSlow,ms);return p.then(function(v){clearTimeout(t);return v},function(e){clearTimeout(t);throw e})}
+  async function pdfClick(){if(!rcSale||!sb)return;var b=$('rc-pdf');
+    var v=$('rc-contact').value.trim();var hint='';
+    if(v&&navigator.clipboard&&navigator.clipboard.writeText){hint='Adresa / číslo zákazníka je zkopírované – v aplikaci ho vlož do příjemce (podrž prst → Vložit).';
+      try{navigator.clipboard.writeText(contactKind(v)==='sms'?v.replace(/\s+/g,''):v).catch(function(){})}catch(e){}}
+    function slow(){pdfNote('Nabídka sdílení se neotevřela? Napiš Claudovi: „sdílení se neotevřelo“ (verze '+APP_VER+').')}
+    if(pdfFile){pdfNote('Otevírám sdílení…');var r=await withWatch(sharePdf(pdfFile.file,pdfFile.sale),4000,slow);pdfNote(r==='again'?'Ťukni ještě jednou na Odeslat PDF.':(r||hint));return}
+    if(pdfBusy)return;pdfBusy=true;b.disabled=true;b.textContent='Připravuji PDF…';pdfNote('Připravuji PDF…');
+    try{if(!window.UctenkaPDF)throw {name:'chybí uctenka-pdf.js – zavři a znovu otevři pokladnu'};
+      var s=await prepare(rcSale);if(!s)throw {name:'číslo účtenky se nepřidělilo'};var items=basketOf(s);
       var f=await window.UctenkaPDF.build({receipt:s.receipt,soldAt:s.at,issuer:(cfg&&cfg.issuer)||{},items:items.map(function(x){return {type:x.type,size:x.size,price:x.price}}),pay:s.pay,unpaid:s.unpaid,account:(cfg&&cfg.account)||''});
       pdfFile={file:f,sale:s};
-    }catch(e){pdfBusy=false;b.disabled=false;b.textContent='Poslat účtenku jako PDF';pdfNote('PDF se nepodařilo připravit'+(e&&e.name?' ('+e.name+')':'')+'. Zkontroluj internet nebo pošli odkaz.');return}
-    pdfBusy=false;b.disabled=false;b.textContent='Odeslat PDF';
-    var r=await sharePdf(pdfFile.file,pdfFile.sale);
+    }catch(e){pdfBusy=false;b.disabled=false;b.textContent='Poslat účtenku jako PDF';pdfNote('PDF se nepodařilo připravit ('+((e&&(e.name||e.message))||'?')+'). Pošli zatím odkaz.');return}
+    pdfBusy=false;b.disabled=false;b.textContent='Odeslat PDF';pdfNote('Otevírám sdílení…');
+    var r=await withWatch(sharePdf(pdfFile.file,pdfFile.sale),4000,slow);
     pdfNote(r==='again'?'PDF je připravené – ťukni na Odeslat PDF a vyber aplikaci (Gmail, WhatsApp…). '+hint:(r||hint))}
   function closeReceipt(){resetPdf();rcSale=null;$('rc-sheet').hidden=true;$('sheet-back').hidden=true}
   function contactKind(v){v=v.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return 'email';if(/^\+?[\d\s]{9,16}$/.test(v))return 'sms';return null}
@@ -410,6 +413,9 @@
   $('seller').value=seller();$('seller').addEventListener('input',function(){try{localStorage.setItem('seller',$('seller').value.trim())}catch(e){}});
 
   route();
+  $('app-ver').textContent='Verze pokladny '+APP_VER;
+  window.addEventListener('error',function(e){try{toast('Chyba v pokladně: '+(e.message||'?'),true)}catch(x){}});
+  window.addEventListener('unhandledrejection',function(e){try{var r=e.reason;toast('Chyba v pokladně: '+((r&&(r.name||r.message))||'?'),true)}catch(x){}});
   var hasSession=false;try{hasSession=!!localStorage.getItem('stromky-pokladna-auth')}catch(e){}
   try{var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(c&&hasSession){cfg=c.cfg;sales=c.sales||[];odbery=c.odbery||[];days=c.days||{};rez=c.rez||[];$('login').hidden=true;$('app').hidden=false}}catch(e){}
   renderAll();

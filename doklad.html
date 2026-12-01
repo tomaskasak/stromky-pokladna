@@ -24,7 +24,11 @@ th:not(:first-child),td:not(:first-child){white-space:nowrap;padding-left:14px}
 th{font-size:12px;color:var(--muted);font-weight:600}
 .total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;border-top:2px solid var(--fg);padding-top:10px}
 .foot{color:var(--muted);font-size:13px}
-.actions{max-width:560px;margin:16px auto 0;display:flex;justify-content:center}
+.actions{max-width:560px;margin:16px auto 0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+button.ghost{background:#fff;color:var(--pine);border:2px solid var(--pine)}
+button:disabled{opacity:.55;cursor:default}
+.pdfnote{max-width:560px;margin:8px auto 0;text-align:center;color:var(--muted);font-size:13px}
+body.pdf .paper{box-shadow:none;border-radius:0;width:560px;max-width:none}
 button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20px;background:var(--pine);color:#fff;cursor:pointer}
 .msg{max-width:560px;margin:40px auto;text-align:center;color:var(--muted)}
 .topay{display:flex;gap:20px;align-items:center;border:2px solid var(--pine);border-radius:12px;padding:16px;flex-wrap:wrap}
@@ -75,7 +79,12 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
     <p>Nejsem plátce DPH.</p>
   </div>
 </article>
-<div class="actions" id="actions" hidden><button type="button" id="print">Vytisknout</button></div>
+<div class="actions" id="actions" hidden>
+  <button type="button" id="pdf-share" hidden disabled>Poslat PDF</button>
+  <button type="button" id="pdf-save" disabled>Stáhnout PDF</button>
+  <button type="button" class="ghost" id="print">Vytisknout</button>
+</div>
+<p class="pdfnote" id="pdfnote">Připravuji PDF…</p>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (async function(){
@@ -119,6 +128,21 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
   }
   $('msg').hidden=true;$('paper').hidden=false;$('actions').hidden=false;
   $('print').addEventListener('click',function(){window.print()});
+  setupPdf('Uctenka-'+no+'.pdf','Účtenka '+no);
+  function loadPdfLib(){return new Promise(function(ok,ko){if(window.html2pdf)return ok();var sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';sc.onload=function(){window.html2pdf?ok():ko()};sc.onerror=ko;document.head.appendChild(sc)})}
+  function waitQr(){return new Promise(function(ok){if($('topay').hidden)return ok();var n=0;(function w(){if($('qr').querySelector('img[src],canvas')||n++>40)return setTimeout(ok,150);setTimeout(w,100)})()})}
+  async function setupPdf(fname,title){var file=null,note=$('pdfnote');
+    try{await loadPdfLib();await waitQr();if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+      document.body.classList.add('pdf');
+      var blob=await window.html2pdf().set({margin:[10,10,10,10],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff',useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from($('paper')).output('blob');
+      document.body.classList.remove('pdf');
+      file=new File([blob],fname,{type:'application/pdf'});
+    }catch(e){document.body.classList.remove('pdf');note.textContent='PDF se nepodařilo připravit. Použij Vytisknout → Uložit jako PDF.';return}
+    note.hidden=true;$('pdf-save').disabled=false;
+    $('pdf-save').addEventListener('click',function(){var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){var b=$('pdf-share');b.hidden=false;b.disabled=false;
+      b.addEventListener('click',function(){navigator.share({files:[file],title:title}).catch(function(){})})}}
 })();
 </script>
 </body>

@@ -30,7 +30,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 - `index.html` + `app.js` – pokladna (jedna stránka, záložky Prodej / Rezerv. / Přehled / Sklad / Ceník přes `#hash`).
 - `sw.js` – service worker pokladny: mezipaměť aplikace (vlastní soubory síť-napřed s 2,5s fallbackem, CDN z mezipaměti; **data z databáze nikdy**), příjem push upozornění. Při změně obsahu shellu zvednout `CACHE` verzi.
 - `manifest.webmanifest`, `icon*.png/svg` – PWA, přidání na plochu.
-- `doklad.html` – veřejný doklad k tisku (čte přes RPC `stromky_receipt`).
+- `doklad.html` – veřejný doklad k tisku (čte přes RPC `stromky_receipt`); tlačítka Stáhnout PDF / Poslat PDF (Web Share se souborem, jen kde to prohlížeč umí) – PDF se připraví hned po načtení přes `html2pdf.js@0.10.1` z cdnjs, Vytisknout.
 - `rezervace.html` – jen přesměrování na novou adresu.
 - `web/index.html` – veřejná rezervační stránka (samostatná, vlastní styly).
 - `supabase/functions/stromky-push/index.ts` – zdroj Edge Function (nasazená přes Supabase MCP, verify_jwt vypnuté).

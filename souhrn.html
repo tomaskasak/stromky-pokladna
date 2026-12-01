@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Souhrn pro účetní – vánoční stromky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#EEF1EC;--paper:#FFFFFF;--fg:#17211B;--muted:#5B6B60;--line:#D5DDD6;--pine:#1A3527;--red:#A61E22}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Inter",system-ui,sans-serif;font-size:14px;line-height:1.45;padding:16px}
+.bar{max-width:820px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.bar .f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600}
+.bar input{font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--fg)}
+button,.back{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;background:var(--pine);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.back{background:#fff;color:var(--pine);border:2px solid var(--pine);padding:9px 14px}
+.paper{max-width:820px;margin:0 auto;background:var(--paper);border-radius:12px;padding:32px 30px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+h1{margin:0 0 2px;font-size:22px}
+h2{font-size:15px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--fg)}
+.muted{color:var(--muted)}
+.head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
+.kpi{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+th{font-size:11.5px;color:var(--muted);font-weight:600}
+tfoot td{font-weight:700;border-top:2px solid var(--fg);border-bottom:0}
+tr.void td{color:var(--muted);text-decoration:line-through}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.wrap{overflow-x:auto}
+.msg{max-width:820px;margin:30px auto;text-align:center;color:var(--muted)}
+@media print{
+  body{background:#fff;padding:0;font-size:11px}
+  .bar{display:none}
+  .paper{box-shadow:none;max-width:none;padding:0;border-radius:0}
+  h2{break-after:avoid}
+  tr{break-inside:avoid}
+  .wrap{overflow:visible}
+  @page{size:A4;margin:14mm 12mm}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="back" href="./#prehled">← Pokladna</a>
+  <label class="f">Od<input type="date" id="from"></label>
+  <label class="f">Do<input type="date" id="to"></label>
+  <button type="button" id="print">Vytisknout / uložit PDF</button>
+</div>
+<p class="msg" id="msg">Načítám…</p>
+<article class="paper" id="paper" hidden>
+  <div class="head">
+    <div>
+      <h1>Souhrn příjmů – prodej vánočních stromků</h1>
+      <div class="muted" id="period"></div>
+    </div>
+    <div style="text-align:right">
+      <div id="iss-name" style="font-weight:700"></div>
+      <div id="iss-address"></div>
+      <div id="iss-ico"></div>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <h2>Příjmy podle způsobu platby</h2>
+  <table id="t-pay"></table>
+
+  <h2>Prodané stromky podle druhu a výšky</h2>
+  <table id="t-kind"></table>
+
+  <h2>Příjmy po dnech</h2>
+  <div class="wrap"><table id="t-days"></table></div>
+
+  <h2>Odběry druhého prodejce (provize)</h2>
+  <table id="t-odb"></table>
+
+  <h2>Nákup stromků (orientačně)</h2>
+  <table id="t-buy"></table>
+  <p class="note">Podle počtu kusů zadaných ve skladu a nákupní ceny v ceníku pokladny. Skutečné náklady doložte fakturami od pěstitele.</p>
+
+  <h2>Seznam všech prodejů</h2>
+  <div class="wrap"><table id="t-list"></table></div>
+  <p class="note">Přeškrtnuté = stornované prodeje (nezapočítávají se). Prodeje se stejným číslem účtenky jsou jeden nákup.</p>
+
+  <p class="note" style="margin-top:22px">Prodávající není plátcem DPH. Vytvořeno <span id="created"></span> z pokladny stromky-pokladna.onrender.com.</p>
+</article>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(async function(){
+  var $=function(id){return document.getElementById(id)};
+  var TYPES={smrk:'Smrk stříbrný',jedle:'Jedle kavkazská'};
+  var SIZES=[['s','do 150 cm'],['m','150–200 cm'],['l','200–230 cm'],['xl','nad 230 cm']];
+  var PAYN={cash:'Hotově',qr:'Převodem (QR)',card:'Kartou'};
+  function kc(n){return (Math.round(n)||0).toLocaleString('cs-CZ').replace(/\s/g,' ')+' Kč'}
+  function pad(n){return String(n).padStart(2,'0')}
+  function dayKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function dCz(k){var p=k.split('-');return +p[2]+'. '+(+p[1])+'. '+p[0]}
+  function no(s){return 'STROM'+String(new Date(s.sold_at).getFullYear()).slice(2)+'-'+String(s.receipt_no||0).padStart(4,'0')}
+  function row(cells,cls){var tr=document.createElement('tr');if(cls)tr.className=cls;cells.forEach(function(c){var td=document.createElement('td');
+    if(c&&typeof c==='object'){td.textContent=c.t;if(c.l)td.className='l'}else td.textContent=c==null?'':c;tr.appendChild(td)});return tr}
+  function table(id,head,rows,foot){var t=$(id);t.textContent='';var th=document.createElement('thead');var tr=document.createElement('tr');
+    head.forEach(function(h){var x=document.createElement('th');x.textContent=h;tr.appendChild(x)});th.appendChild(tr);t.appendChild(th);
+    var tb=document.createElement('tbody');rows.forEach(function(r){tb.appendChild(r)});t.appendChild(tb);
+    if(foot){var tf=document.createElement('tfoot');tf.appendChild(foot);t.appendChild(tf)}}
+  function fail(t){$('msg').textContent=t;$('msg').hidden=false;$('paper').hidden=true}
+
+  if(!window.supabase){fail('Nepodařilo se načíst. Zkontroluj internet.');return}
+  var sb=window.supabase.createClient('https://ajbxynzxdyqbfjhpdyot.supabase.co','sb_publishable_1cEe3dARe90wosDXiZmbLw_l1j1OI8H',{auth:{persistSession:true,storageKey:'stromky-pokladna-auth'}});
+  var ses=await sb.auth.getSession();
+  if(!ses.data||!ses.data.session){fail('Nejdřív se přihlas v pokladně, pak souhrn otevři znovu.');return}
+  var res=await Promise.all([
+    sb.from('stromky_config').select('prices,buy,stock,commission,issuer').eq('id','main').maybeSingle(),
+    sb.from('stromky_sales').select('*').order('sold_at',{ascending:true}).limit(10000),
+    sb.from('stromky_odbery').select('*').order('odber_day',{ascending:true}).limit(2000)]);
+  if(res.some(function(r){return r.error})){fail('Data se nepodařilo načíst. Zkus to znovu nebo se v pokladně znovu přihlas.');return}
+  var cfg=res[0].data||{},sales=res[1].data||[],odb=res[2].data||[];
+
+  var allDays=sales.map(function(s){return String(s.sale_day||dayKey(new Date(s.sold_at)))}).concat(odb.map(function(o){return String(o.odber_day)})).sort();
+  $('from').value='2026-11-30';$('to').value=allDays.length&&allDays[allDays.length-1]>'2026-12-23'?allDays[allDays.length-1]:'2026-12-23';
+  if(allDays.length&&allDays[0]<$('from').value)$('from').value=allDays[0];
+
+  var is=cfg.issuer||{};$('iss-name').textContent=is.name||'';$('iss-address').textContent=is.address||'';$('iss-ico').textContent=is.ico?'IČO: '+is.ico:'';
+
+  function render(){
+    var from=$('from').value||'0000',to=$('to').value||'9999';
+    function inP(k){return k>=from&&k<=to}
+    var S=sales.filter(function(s){return inP(String(s.sale_day||dayKey(new Date(s.sold_at))))});
+    var live=S.filter(function(s){return !s.is_void});
+    var O=odb.filter(function(o){return inP(String(o.odber_day))&&!o.is_void});
+    $('period').textContent='Období: '+dCz(from)+' – '+dCz(to);
+    var total=0,paid=0,unpaid=0,by={cash:0,qr:0,card:0},cnt={cash:0,qr:0,card:0};
+    live.forEach(function(s){var p=Number(s.price)||0;total+=p;if(s.unpaid)unpaid+=p;else{paid+=p;by[s.pay]=(by[s.pay]||0)+p;cnt[s.pay]=(cnt[s.pay]||0)+1}});
+    var com=cfg.commission||{},comSum=0,odS=0,odJ=0;O.forEach(function(o){odS+=+o.smrk||0;odJ+=+o.jedle||0});comSum=odS*(+com.smrk||0)+odJ*(+com.jedle||0);
+    var receipts={};live.forEach(function(s){receipts[s.receipt_no]=1});
+    var k=$('kpis');k.textContent='';
+    [[kc(total),'Tržby za stromky celkem'],[live.length+' ks','Prodaných stromků'],[Object.keys(receipts).length+'','Účtenek (nákupů)'],[kc(comSum),'Provize od druhého prodejce']].concat(unpaid?[[kc(unpaid),'Z toho zatím nezaplaceno']]:[])
+      .forEach(function(x){var d=document.createElement('div');d.className='kpi';var b=document.createElement('b');b.textContent=x[0];var sp=document.createElement('span');sp.textContent=x[1];d.appendChild(b);d.appendChild(sp);k.appendChild(d)});
+
+    var pr=['cash','qr','card'].filter(function(p){return cnt[p]}).map(function(p){return row([{t:PAYN[p],l:1},cnt[p]+' ks',kc(by[p])])});
+    if(unpaid)pr.push(row([{t:'Nezaplaceno (k úhradě převodem)',l:1},live.filter(function(s){return s.unpaid}).length+' ks',kc(unpaid)]));
+    table('t-pay',['Způsob platby','Kusů','Částka'],pr,row([{t:'Celkem',l:1},live.length+' ks',kc(total)]));
+
+    var kr=[];['smrk','jedle'].forEach(function(t){SIZES.forEach(function(z){var l=live.filter(function(s){return s.tree_type===t&&s.size===z[0]});
+      if(l.length)kr.push(row([{t:TYPES[t]+', '+z[1],l:1},l.length+' ks',kc(l.reduce(function(a,s){return a+(+s.price||0)},0))]))})});
+    table('t-kind',['Druh a výška','Kusů','Částka'],kr,row([{t:'Celkem',l:1},live.length+' ks',kc(total)]));
+
+    var days={};live.forEach(function(s){var d=String(s.sale_day||dayKey(new Date(s.sold_at)));var x=days[d]||(days[d]={n:0,cash:0,qr:0,card:0,un:0,t:0});var p=+s.price||0;x.n++;x.t+=p;if(s.unpaid)x.un+=p;else x[s.pay]+=p});
+    var dr=Object.keys(days).sort().map(function(d){var x=days[d];return row([{t:dCz(d),l:1},x.n,kc(x.cash),kc(x.qr),kc(x.card),x.un?kc(x.un):'',kc(x.t)])});
+    table('t-days',['Den','Ks','Hotově','QR','Kartou','Nezapl.','Celkem'],dr,row([{t:'Celkem',l:1},live.length,kc(by.cash),kc(by.qr),kc(by.card),unpaid?kc(unpaid):'',kc(total)]));
+
+    var orows=O.map(function(o){return row([{t:dCz(String(o.odber_day)),l:1},o.smrk||0,o.jedle||0,kc((+o.smrk||0)*(+com.smrk||0)+(+o.jedle||0)*(+com.jedle||0)),{t:o.note||'',l:1}])});
+    if(!orows.length)orows=[row([{t:'Žádné odběry v tomto období',l:1},'','','',''])];
+    table('t-odb',['Den','Smrků','Jedlí','Provize','Poznámka'],orows,row([{t:'Celkem',l:1},odS,odJ,kc(comSum),'']));
+
+    var buy=cfg.buy||{},st=cfg.stock||{};function stock(t){var v=st[t];if(v&&typeof v==='object'){var n=0;for(var q in v)n+=+v[q]||0;return n}return +v||0}
+    var br=['smrk','jedle'].map(function(t){return row([{t:TYPES[t],l:1},stock(t)+' ks',kc(+buy[t]||0),kc(stock(t)*(+buy[t]||0))])});
+    table('t-buy',['Druh','Nakoupeno','Cena/ks','Celkem'],br,row([{t:'Celkem',l:1},(stock('smrk')+stock('jedle'))+' ks','',kc(stock('smrk')*(+buy.smrk||0)+stock('jedle')*(+buy.jedle||0))]));
+
+    var lr=S.map(function(s){var d=new Date(s.sold_at);var z=(SIZES.find(function(x){return x[0]===s.size})||[0,''])[1];
+      return row([no(s),{t:d.getDate()+'. '+(d.getMonth()+1)+'. '+pad(d.getHours())+':'+pad(d.getMinutes()),l:1},{t:(TYPES[s.tree_type]||'')+', '+z,l:1},{t:s.is_void?'storno':s.unpaid?'nezaplaceno':(PAYN[s.pay]||''),l:1},kc(s.price)],s.is_void?'void':'')});
+    table('t-list',['Účtenka','Datum','Položka','Platba','Cena'],lr,row(['',{t:'Celkem (bez storna)',l:1},'','',kc(total)]));
+    $('created').textContent=new Date().toLocaleString('cs-CZ');
+    document.title='Souhrn pro účetní '+dCz(from)+' – '+dCz(to);
+  }
+  render();
+  $('from').addEventListener('change',render);$('to').addEventListener('change',render);
+  $('print').addEventListener('click',function(){window.print()});
+  $('msg').hidden=true;$('paper').hidden=false;
+})();
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 - `manifest.webmanifest`, `icon*.png/svg` – PWA, přidání na plochu.
 - `doklad.html` – veřejný doklad k tisku (čte přes RPC `stromky_receipt`); tlačítka Stáhnout PDF / Poslat PDF (Web Share se souborem, jen kde to prohlížeč umí), Vytisknout.
 - `uctenka-pdf.js` – vlastní tvorba PDF účtenky bez knihoven: `UctenkaPDF.build(data)` nakreslí účtenku do canvasu (A4, 150 dpi, vč. QR k platbě) a vloží ji jako JPEG do ručně sestaveného PDF. Používá pokladna i `doklad.html`. (html2pdf a skrytý iframe dávaly v telefonu prázdné PDF – nepoužívat.)
+- `souhrn.html` – Souhrn pro účetní k tisku / PDF (odkaz v záložce Přehled): období od–do, KPI, příjmy podle platby, podle druhu a výšky, po dnech, odběry druhého prodejce s provizí, orientační nákup (sklad × nákupní cena), seznam všech prodejů s čísly účtenek. Používá přihlášení pokladny (stejný `storageKey`).
 - `rezervace.html` – jen přesměrování na novou adresu.
 - `web/index.html` – veřejná rezervační stránka (samostatná, vlastní styly).
 - `supabase/functions/stromky-push/index.ts` – zdroj Edge Function (nasazená přes Supabase MCP, verify_jwt vypnuté).

@@ -39,6 +39,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 - Jeden společný účet Supabase Auth `pokladna@stromky-pokladna.cz` s `app_metadata.stromky = true` (založený SQL insertem do `auth.users`). Heslo zná Tomáš – **nikdy ho nepsat do repa**. Změna hesla: SQL `update auth.users set encrypted_password = extensions.crypt('<nové>', extensions.gen_salt('bf')) where email = 'pokladna@stromky-pokladna.cz'`.
 - RLS: všechny tabulky `stromky_*` jen pro přihlášeného personálu přes `stromky_is_staff()` (čte claim z JWT). Anonymní role nemá k tabulkám žádný přístup.
+- Personál: RPC `stromky_sell_basket(p_items jsonb [{type,size,price}], p_pay, p_seller)` → `{receipt_no, basket_id, ids}` prodá víc stromků naráz na jednu účtenku.
 - Veřejnost smí jen 3 RPC (security definer): `stromky_public_offer()`, `stromky_reserve(...)`, `stromky_receipt(id)`.
 - Sloupcová práva: prodeje jdou měnit jen přes `is_void`; mazání prodeje a rušení dokladu jen přes RPC `stromky_delete_sale` / `stromky_cancel_receipt` (kontrolují personál).
 - Pokladna si ukládá poslední načtená data do `localStorage` (`stromky-cache-v1`) kvůli rychlému startu; při odhlášení se maže.
@@ -46,7 +47,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 ## Databáze (tabulky)
 
 - `stromky_config` (jeden řádek `id='main'`): `prices` {smrk/jedle: {s,m,l,xl}}, `buy` (nákupní cena za kus), `stock` {smrk: n, jedle: n} (celkem nakoupeno, bez výšek; starý formát po výškách se sčítá), `account` (číslo účtu pro QR), `commission` (provize od druhého prodejce za kus), `issuer` {name, address, ico} na účtenku, `pickup_days` (seznam výdejních dnů rezervací), `max_per_day`, `extra_fee` {s,m,l,xl} příplatek za „hustší a hezčí“ kus.
-- `stromky_sales`: `tree_type` smrk|jedle, `size` s|m|l|xl (= do 150 / 150–200 / 200–230 / nad 230 cm), `price`, `pay` cash|card|qr, `sold_at`, `sale_day`, `seller`, `is_void`, `receipt_no` + `receipt_at` (číslo účtenky, sekvence `stromky_receipt_seq`, zobrazuje se jako `STROM26-0001` = STROM + rok dvěma číslicemi + pořadí; po smazání posledního se číslo znovu použije).
+- `stromky_sales`: `tree_type` smrk|jedle, `size` s|m|l|xl (= do 150 / 150–200 / 200–230 / nad 230 cm), `price`, `pay` cash|card|qr, `sold_at`, `sale_day`, `seller`, `is_void`, `receipt_no` (pořadové číslo – **dostane ho automaticky každý prodej** triggerem `stromky_sales_number`, chronologicky; sekvence `stromky_receipt_seq`, zobrazuje se jako `STROM26-0001` = STROM + rok dvěma číslicemi + pořadí; po smazání posledního se číslo znovu použije), `receipt_at` (= účtenka vydána zákazníkovi; zrušení účtenky maže jen tohle, číslo zůstává), `basket_id` (nákup více stromků – všechny položky mají stejné `basket_id` i `receipt_no`, jedna účtenka).
 - `stromky_reservations`: `code` (4 znaky), typ, výška, `pickup_day`, `name`, `phone` (+420…), `note`, `extra` (hustší a hezčí kus), `status` active|done|cancelled, `sale_id`. Max 3 aktivní na telefon, limit na den `max_per_day`, rezervace jen na `pickup_days`. Propadlé = aktivní s dnem v minulosti (uvolní se do skladu).
 - `stromky_odbery`: odběry druhého prodejce (smrků, jedlí, poznámka) → provize podle `commission`. Do skladu se nepočítají.
 - `stromky_days`: uzávěrka dne (`start_cash`, `counted_cash`), nepovinná.
@@ -60,7 +61,8 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 ## Funkce pokladny (stručně)
 
-- Prodej na dvě ťuknutí (druh+výška → hotově / kartou / QR), slevy −50/−100, „Vrátit“ do 6 s, mazání prodeje s dvojím potvrzením.
+- Prodej na dvě ťuknutí (druh+výška → hotově / kartou / QR), slevy −50/−100, „Vrátit“ do 6 s (u nákupu smaže všechny položky), mazání prodeje s dvojím potvrzením.
+- Nákup více stromků: v okně prodeje „+ Další stromek do stejného nákupu“ → nahoře karta „Nákup více stromků“ (✕ odebrat, Zrušit nákup, Zaplatit). Platba (i QR) je za celý nákup, jedna účtenka s položkami; „Zaplaceno“ u nezaplaceného nákupu platí pro všechny položky. `stromky_receipt` vrací `items` + celkovou `price`.
 - QR platba ve formátu SPD (IBAN se počítá z čísla účtu v Ceníku), „Zaplaceno“ potvrzuje prodávající ručně.
 - V celé aplikaci se používá jen slovo **účtenka** (ne „doklad“). Účtenky jen na vyžádání: číslo dokladu, odeslání e-mailem (mailto) nebo SMS (sms:) s odkazem na `doklad.html`, zrušení dokladu. Volba „Zákazník ještě nezaplatil“ nastaví `stromky_sales.unpaid = true` (a `pay = 'qr'`); doklad pak ukáže částku k úhradě, číslo účtu, IBAN, VS (= rok dvěma číslicemi + pořadí, např. 260003) a QR kód. V seznamu prodejů je u nezaplaceného prodeje tlačítko „Zaplaceno“.
 - Přehled dne a sezóny (hotově/karta/QR), CSV export evidence příjmů a odběrů, uzávěrka dne.

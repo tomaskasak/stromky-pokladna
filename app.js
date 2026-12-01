@@ -5,7 +5,7 @@
   var TYPES=[{k:'smrk',n:'Smrk stříbrný'},{k:'jedle',n:'Jedle kavkazská'}];
   var SIZES=[{k:'s',n:'do 150 cm'},{k:'m',n:'150–200 cm'},{k:'l',n:'200–230 cm'},{k:'xl',n:'nad 230 cm'}];
   var PAY={cash:'hotově',card:'karta',qr:'QR'};
-  var CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false;
+  var CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[];
   var $=function(id){return document.getElementById(id)};
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a]);}
     (kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e;}
@@ -62,19 +62,24 @@
   function saleRow(s){var d=new Date(s.at);var f=document.createDocumentFragment();
     f.appendChild(el('div',{cls:'row'+(s.void?' void':'')},[
       el('span',{cls:'t',text:pad(d.getHours())+':'+pad(d.getMinutes())}),
-      el('span',{cls:'what'},[tName(s.type)+' · '+sName(s.size),s.by?el('small',{text:s.by}):null]),
+      el('span',{cls:'what'},[tName(s.type)+' · '+sName(s.size),el('small',{text:[s.receipt?receiptNo(s):'',s.basket&&basketOf(s).length>1?'nákup '+basketOf(s).length+' ks':'',s.by].filter(Boolean).join(' · ')})]),
       el('span',{cls:'chip '+(s.void?'void':s.unpaid?'void':s.pay),text:s.void?'storno':s.unpaid?'nezaplaceno':PAY[s.pay]}),
       el('span',{cls:'amt',text:kc(s.price)})]));
     var b=confirmBtn('Smazat','Opravdu smazat?',function(){deleteSale(s.id)});
-    var rb=null;if(!s.void){rb=el('button',{type:'button',cls:'linkbtn ok',text:s.receipt?'Účtenka '+receiptNo(s):'Účtenka'});rb.addEventListener('click',function(){openReceipt(s)})}
+    var rb=null;if(!s.void){rb=el('button',{type:'button',cls:'linkbtn ok',text:s.receiptAt?'Účtenka ✓':'Účtenka'});rb.addEventListener('click',function(){openReceipt(s)})}
     var pb=null;if(s.unpaid&&!s.void){pb=confirmBtn('Zaplaceno','Opravdu zaplaceno?',function(){setUnpaid(s,false)});pb.classList.add('ok')}
     f.appendChild(el('div',{cls:'row actions'},[el('span'),el('span',{cls:'act-btns'},[pb,rb,b])]));return f}
-  async function setUnpaid(s,v){if(!sb)return null;var patch={unpaid:v};if(v)patch.pay='qr';var r=await sb.from('stromky_sales').update(patch).eq('id',s.id);
+  async function setUnpaid(s,v){if(!sb)return null;var patch={unpaid:v};if(v)patch.pay='qr';var q=sb.from('stromky_sales').update(patch);var r=await (s.basket?q.eq('basket_id',s.basket):q.eq('id',s.id));
     if(r.error){toast('Změna se neuložila.',true);return null}if(!v)toast('Označeno jako zaplacené',true);scheduleLoad();return Object.assign({},s,patch)}
   function confirmBtn(label,ask,action){var b=el('button',{type:'button',cls:'linkbtn',text:label});var armed=false,t=null;
     b.addEventListener('click',function(){if(!armed){armed=true;b.textContent=ask;b.classList.add('armed');t=setTimeout(function(){armed=false;b.textContent=label;b.classList.remove('armed')},4000);return}
       clearTimeout(t);b.disabled=true;action()});return b}
   async function deleteSale(id){if(!sb)return;var r=await sb.rpc('stromky_delete_sale',{p_sale:id});toast(r.error?'Prodej se nepodařilo smazat.':'Prodej smazán',true);scheduleLoad()}
+  async function deleteSales(ids){if(!sb)return;var bad=false;for(var i=0;i<ids.length;i++){var r=await sb.rpc('stromky_delete_sale',{p_sale:ids[i]});if(r.error)bad=true}
+    toast(bad?'Prodej se nepodařilo smazat.':(ids.length>1?'Nákup smazán':'Prodej smazán'),true);scheduleLoad()}
+  function basketOf(s){if(!s.basket)return [s];var l=sales.filter(function(x){return x.basket===s.basket&&!x.void});return l.length?l.slice().sort(function(a,b){return a.at<b.at?-1:a.at>b.at?1:a.id<b.id?-1:1}):[s]}
+  function itemsTotal(l){return l.reduce(function(t,x){return t+x.price},0)}
+  function itemName(x){return tName(x.type).split(' ')[0]+' '+sName(x.size)}
 
   function renderRecent(){var box=$('recent');box.textContent='';var list=sales.slice(0,6);
     if(!list.length){box.appendChild(el('p',{cls:'empty',text:'Zatím žádný prodej. Ťukni na stromek nahoře a vyber platbu.'}));return}
@@ -223,7 +228,7 @@
   function publicUrl(){return 'https://vanocni-stromky-svoboda.onrender.com/'}
 
   /* ---------- data ---------- */
-  function mapSale(x){return {id:x.id,type:x.tree_type,size:x.size,price:Number(x.price)||0,pay:PAY[x.pay]?x.pay:'cash',at:x.sold_at,day:String(x.sale_day||''),by:x.seller||'',void:!!x.is_void,unpaid:!!x.unpaid,receipt:x.receipt_no||null,receiptAt:x.receipt_at||null}}
+  function mapSale(x){return {id:x.id,type:x.tree_type,size:x.size,price:Number(x.price)||0,pay:PAY[x.pay]?x.pay:'cash',at:x.sold_at,day:String(x.sale_day||''),by:x.seller||'',void:!!x.is_void,unpaid:!!x.unpaid,receipt:x.receipt_no||null,receiptAt:x.receipt_at||null,basket:x.basket_id||null}}
   function setOffline(on){$('offline').hidden=!on}
   async function load(){if(!sb)return;
     var res=await Promise.all([
@@ -244,32 +249,46 @@
   var reloadTimer=null;function scheduleLoad(){clearTimeout(reloadTimer);reloadTimer=setTimeout(load,250)}
 
   /* ---------- prodej ---------- */
-  function openSheet(t,s,res){var f=res?rezFee(res):0;pending={type:t,size:s,full:price(t,s)+f,res:res||null};$('sheet-title').textContent=(res?'Rezervace '+res.code+' · ':'')+tName(t)+' · '+sName(s);$('sheet-price').value=pending.full;
+  function openSheet(t,s,res){var f=res?rezFee(res):0;pending={type:t,size:s,full:price(t,s)+f,res:res||null};$('sheet-title').textContent=(res?'Rezervace '+res.code+' · ':'')+tName(t)+' · '+sName(s);$('sheet-price').value=pending.full;renderSheetCart();
     $('sheet-main').hidden=false;$('sheet-qr').hidden=true;$('sheet-cancel').hidden=false;
     $('sheet').hidden=false;$('sheet-back').hidden=false;$('pay-cash').focus();}
+  function sheetItems(){return pending?cart.concat([{type:pending.type,size:pending.size,price:sheetPrice(),res:pending.res}]):cart.slice()}
+  function renderSheetCart(){var box=$('sheet-cart');if(!cart.length){box.hidden=true;return}box.hidden=false;
+    box.textContent='V nákupu už: '+cart.map(function(x){return itemName(x)+' ('+kc(x.price)+')'}).join(', ')+'. Celkem s tímto stromkem: '+kc(itemsTotal(sheetItems()))+' za '+(cart.length+1)+' ks.'}
+  function addToCart(){if(!pending)return;cart=sheetItems();closeSheet();renderCart();toast('Přidáno do nákupu – ťukni na další stromek',true)}
+  function renderCart(){var box=$('cart');if(!box)return;if(!cart.length){box.hidden=true;return}box.hidden=false;var l=$('cart-list');l.textContent='';
+    cart.forEach(function(x,i){var b=el('button',{type:'button',cls:'linkbtn','aria-label':'Odebrat',text:'✕'});b.addEventListener('click',function(){cart.splice(i,1);renderCart()});
+      l.appendChild(el('div',{cls:'row cart-row'},[el('span',{cls:'what',text:tName(x.type)+' · '+sName(x.size)+(x.res?' (rez. '+x.res.code+')':'')}),el('span',{cls:'amt',text:kc(x.price)}),b]))});
+    $('cart-total').textContent=cart.length+' ks · '+kc(itemsTotal(cart))}
+  function payCart(){if(!cart.length)return;var x=cart.pop();renderCart();openSheet(x.type,x.size,x.res);pending.fromCart=true;$('sheet-price').value=x.price;renderSheetCart()}
+  function cancelSheet(){if(pending&&pending.fromCart){cart=sheetItems();renderCart()}closeSheet()}
   function closeSheet(){pending=null;$('sheet').hidden=true;$('sheet-back').hidden=true;$('qr-img').textContent='';}
   function sheetPrice(){return Math.max(0,parseInt($('sheet-price').value,10)||0)}
   var qrLoading=null;function loadQrLib(cb){if(window.QRCode)return cb();if(!qrLoading){qrLoading=[];var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
     s.onload=s.onerror=function(){var l=qrLoading;qrLoading=null;l.forEach(function(f){f()})};document.head.appendChild(s)}qrLoading.push(cb)}
-  function showQr(){if(!pending)return;var iban=toIban(cfg&&cfg.account);var p=sheetPrice();
+  function showQr(){if(!pending)return;var iban=toIban(cfg&&cfg.account);var items=sheetItems();var p=itemsTotal(items);
     $('sheet-main').hidden=true;$('sheet-qr').hidden=false;$('sheet-cancel').hidden=true;var box=$('qr-img');box.textContent='';
     if(!iban){box.parentNode.hidden=false;$('qr-amt').textContent=kc(p);$('qr-info').textContent='Chybí číslo účtu. Doplň ho v záložce Ceník.';$('qr-paid').disabled=true;box.hidden=true;return}
-    box.hidden=false;$('qr-paid').disabled=false;
-    var now=new Date();var msg='Stromek '+tName(pending.type).split(' ')[0]+' '+sName(pending.size)+' '+now.getDate()+'.'+(now.getMonth()+1)+'.';
+    box.hidden=false;$('qr-paid').disabled=false;$('qr-amt').textContent=kc(p)+(items.length>1?' · '+items.length+' ks':'');
+    var now=new Date();var msg=(items.length>1?'Stromky '+items.length+' ks ':'Stromek '+itemName(items[0])+' ')+now.getDate()+'.'+(now.getMonth()+1)+'.';
     if(!window.QRCode){box.appendChild(el('p',{cls:'note',text:'Načítám QR kód…'}));loadQrLib(function(){box.textContent='';if(window.QRCode)new window.QRCode(box,{text:spd(iban,p,msg),width:480,height:480,correctLevel:window.QRCode.CorrectLevel.M});else box.appendChild(el('p',{cls:'note',text:'QR kód se nepodařilo načíst. Zkontroluj internet.'}))});return}
     if(window.QRCode){new window.QRCode(box,{text:spd(iban,p,msg),width:480,height:480,correctLevel:window.QRCode.CorrectLevel.M})}
     else{box.appendChild(el('p',{cls:'note',text:'QR kód se nepodařilo načíst. Zkontroluj internet.'}))}
-    $('qr-amt').textContent=kc(p);
     $('qr-info').textContent='Zákazník naskenuje kód v bankovní aplikaci. Až uvidíš potvrzení platby, ťukni na Zaplaceno.';}
-  async function sell(pay){if(!pending||!sb||busy)return;busy=true;var p=sheetPrice();var now=new Date();var resv=pending.res;
+  async function sell(pay){if(!pending||!sb||busy)return;var items=sheetItems();if(items.length>1)return sellBasket(pay,items);busy=true;var p=sheetPrice();var now=new Date();var resv=pending.res;
     var row={tree_type:pending.type,size:pending.size,price:p,pay:pay,sold_at:now.toISOString(),sale_day:dayKey(now),seller:seller().slice(0,40)};
     var label=tName(row.tree_type).split(' ')[0]+' '+sName(row.size)+' · '+kc(p)+' · '+PAY[pay];closeSheet();
     var r=await sb.from('stromky_sales').insert(row).select('id').single();busy=false;
     if(r.error){toast('Prodej se neuložil. Zkontroluj internet a zkus to znovu.',true);return}
     if(resv){await sb.from('stromky_reservations').update({status:'done',sale_id:r.data.id}).eq('id',resv.id)}
-    lastAdded=r.data.id;toast(label);scheduleLoad();}
+    lastAdded=[r.data.id];toast(label);scheduleLoad();}
+  async function sellBasket(pay,items){busy=true;var total=itemsTotal(items);cart=[];closeSheet();renderCart();
+    var r=await sb.rpc('stromky_sell_basket',{p_items:items.map(function(x){return {type:x.type,size:x.size,price:x.price}}),p_pay:pay,p_seller:seller().slice(0,40)});busy=false;
+    if(r.error||!r.data){cart=items;renderCart();toast('Nákup se neuložil. Zkontroluj internet a zkus to znovu.',true);return}
+    var ids=r.data.ids||[];for(var i=0;i<items.length;i++){if(items[i].res&&ids[i])await sb.from('stromky_reservations').update({status:'done',sale_id:ids[i]}).eq('id',items[i].res.id)}
+    lastAdded=ids;toast(items.length+' stromky · '+kc(total)+' · '+PAY[pay]);scheduleLoad();}
   function toast(text,noUndo){$('toast-text').textContent=text;$('toast-undo').hidden=!!noUndo;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){$('toast').hidden=true;lastAdded=null},6000)}
-  async function undo(){$('toast').hidden=true;if(!lastAdded)return;var id=lastAdded;lastAdded=null;await deleteSale(id)}
+  async function undo(){$('toast').hidden=true;if(!lastAdded)return;var id=lastAdded;lastAdded=null;await deleteSales(id)}
   async function setVoid(table,id,v){if(!sb)return;var r=await sb.from(table).update({is_void:v}).eq('id',id);if(r.error)toast('Změna se neuložila.',true);scheduleLoad()}
 
   /* ---------- ukládání ---------- */
@@ -293,8 +312,8 @@
   function csvDownload(name,rows){var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name;
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);}
-  function exportSales(){var rows=[['Datum','Čas','Druh','Výška','Cena Kč','Platba','Prodávající','Storno','Účtenka','Nezaplaceno']];
-    sales.slice().reverse().forEach(function(s){var d=new Date(s.at);rows.push([d.toLocaleDateString('cs-CZ'),pad(d.getHours())+':'+pad(d.getMinutes()),tName(s.type),sName(s.size),s.price,PAY[s.pay],s.by||'',s.void?'ano':'',s.receipt?receiptNo(s):'',s.unpaid?'ano':''])});
+  function exportSales(){var rows=[['Datum','Čas','Druh','Výška','Cena Kč','Platba','Prodávající','Storno','Číslo účtenky','Účtenka vydána','Nezaplaceno']];
+    sales.slice().reverse().forEach(function(s){var d=new Date(s.at);rows.push([d.toLocaleDateString('cs-CZ'),pad(d.getHours())+':'+pad(d.getMinutes()),tName(s.type),sName(s.size),s.price,PAY[s.pay],s.by||'',s.void?'ano':'',s.receipt?receiptNo(s):'',s.receiptAt?'ano':'',s.unpaid?'ano':''])});
     csvDownload('evidence-prijmu-stromky.csv',rows)}
   function exportOdbery(){var com=(cfg&&cfg.commission)||{};var rows=[['Datum','Smrků','Jedlí','Provize Kč','Poznámka','Storno']];
     odbery.slice().reverse().forEach(function(o){rows.push([o.day.split('-').reverse().join('.'),o.smrk,o.jedle,o.smrk*(Number(com.smrk)||0)+o.jedle*(Number(com.jedle)||0),o.note,o.void?'ano':''])});
@@ -302,22 +321,22 @@
 
   /* ---------- účtenky ---------- */
   var rcSale=null;
-  function receiptNo(s){return 'STROM'+String(new Date(s.at).getFullYear()).slice(2)+'-'+String(s.receipt).padStart(4,'0')}
+  function receiptNo(s){if(!s.receipt)return '';return 'STROM'+String(new Date(s.at).getFullYear()).slice(2)+'-'+String(s.receipt).padStart(4,'0')}
   function receiptUrl(s){return location.origin+location.pathname.replace(/[^\/]*$/,'')+'doklad.html?id='+encodeURIComponent(s.id)}
   function vs(s){return String(new Date(s.at).getFullYear()).slice(2)+String(s.receipt).padStart(4,'0')}
   function accLine(){var acc=(cfg&&cfg.account)||'';var ib=toIban(acc);return acc+(ib&&!/^CZ/i.test(acc.replace(/\s/g,''))?' (IBAN '+ib.replace(/(.{4})/g,'$1 ').trim()+')':'')}
-  function receiptText(s){var is=(cfg&&cfg.issuer)||{};var d=new Date(s.at);
-    var payLines=s.unpaid?['K úhradě: '+kc(s.price),'Číslo účtu: '+accLine(),'Variabilní symbol: '+vs(s),'Zaplatit můžete i QR kódem na účtence (odkaz níže).']:['Celkem: '+kc(s.price)+' (zaplaceno '+({cash:'hotově',card:'kartou',qr:'převodem přes QR'})[s.pay]+')'];
+  function receiptText(s){var is=(cfg&&cfg.issuer)||{};var d=new Date(s.at);var items=basketOf(s);var total=itemsTotal(items);
+    var itemLines=items.length>1?['Položky:'].concat(items.map(function(x){return '– Vánoční stromek – '+tName(x.type)+', '+sName(x.size)+', 1 ks: '+kc(x.price)})):['Položka: Vánoční stromek – '+tName(s.type)+', '+sName(s.size)+', 1 ks','Cena: '+kc(s.price)];
+    var payLines=s.unpaid?['K úhradě: '+kc(total),'Číslo účtu: '+accLine(),'Variabilní symbol: '+vs(s),'Zaplatit můžete i QR kódem na účtence (odkaz níže).']:['Celkem: '+kc(total)+' (zaplaceno '+({cash:'hotově',card:'kartou',qr:'převodem přes QR'})[s.pay]+')'];
     return ['ÚČTENKA '+receiptNo(s),'',
       'Prodávající: '+(is.name||''),is.address||'','IČO: '+(is.ico||''),'',
       'Datum prodeje: '+d.toLocaleDateString('cs-CZ')+' '+pad(d.getHours())+':'+pad(d.getMinutes()),
-      'Položka: Vánoční stromek – '+tName(s.type)+', '+sName(s.size)+', 1 ks',
-      'Cena: '+kc(s.price)].concat(payLines,['',
+      ].concat(itemLines,payLines,['',
       'Nejsem plátce DPH.','',(s.unpaid?'Účtenka s QR kódem k platbě: ':'Účtenka k tisku: ')+receiptUrl(s)]).join('\n')}
   function issuerOk(){var is=(cfg&&cfg.issuer)||{};return !!(is.name&&is.address&&is.ico)}
-  function openReceipt(s){rcSale=s;$('rc-title').textContent=s.receipt?'Účtenka '+receiptNo(s):'Účtenka';
-    $('rc-what').textContent=tName(s.type)+' · '+sName(s.size)+' · '+kc(s.price);
-    $('rc-warn').hidden=issuerOk();$('rc-void').hidden=!s.receipt;$('rc-unpaid').checked=!!s.unpaid;$('rc-unpaid-warn').hidden=true;$('rc-void').textContent='Zrušit účtenku';$('rc-void').dataset.armed='';$('rc-contact').value='';rcHint();
+  function openReceipt(s){rcSale=s;var items=basketOf(s);$('rc-title').textContent=s.receipt?'Účtenka '+receiptNo(s):'Účtenka';
+    $('rc-what').textContent=(items.length>1?items.map(function(x){return itemName(x)+' '+kc(x.price)}).join(' + ')+' = '+kc(itemsTotal(items)):tName(s.type)+' · '+sName(s.size)+' · '+kc(s.price))+(s.receiptAt?' · účtenka už vydaná':'');
+    $('rc-warn').hidden=issuerOk();$('rc-void').hidden=!s.receiptAt;$('rc-unpaid').checked=!!s.unpaid;$('rc-unpaid-warn').hidden=true;$('rc-void').textContent='Zrušit účtenku';$('rc-void').dataset.armed='';$('rc-contact').value='';rcHint();
     $('rc-sheet').hidden=false;$('sheet-back').hidden=false;$('rc-contact').focus();}
   function closeReceipt(){rcSale=null;$('rc-sheet').hidden=true;$('sheet-back').hidden=true}
   function contactKind(v){v=v.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return 'email';if(/^\+?[\d\s]{9,16}$/.test(v))return 'sms';return null}
@@ -325,14 +344,14 @@
     b.textContent=k==='email'?'Poslat e-mailem':k==='sms'?'Poslat SMS':'Odeslat';}
   async function prepare(s){var want=$('rc-unpaid').checked;if(want&&!toIban(cfg&&cfg.account)){$('rc-unpaid-warn').hidden=false;return null}
     if(want!==!!s.unpaid){s=await setUnpaid(s,want);if(!s)return null}return issue(s)}
-  async function issue(s){if(s.receipt)return s;var r=await sb.rpc('stromky_issue_receipt',{p_sale:s.id});
+  async function issue(s){if(s.receipt&&s.receiptAt)return s;var r=await sb.rpc('stromky_issue_receipt',{p_sale:s.id});
     if(r.error){toast('Číslo účtenky se nepodařilo přidělit. Zkontroluj internet.',true);return null}
-    var c=Object.assign({},s,{receipt:r.data});scheduleLoad();return c}
+    var c=Object.assign({},s,{receipt:r.data,receiptAt:new Date().toISOString()});scheduleLoad();return c}
   async function sendReceipt(){if(!rcSale||!sb)return;var v=$('rc-contact').value.trim();var k=contactKind(v);if(!k)return;
     var s=await prepare(rcSale);if(!s)return;var url;
-    if(k==='email'){url='mailto:'+encodeURIComponent(v)+'?subject='+encodeURIComponent('Účtenka '+receiptNo(s)+' – vánoční stromek')+'&body='+encodeURIComponent(receiptText(s))}
+    if(k==='email'){url='mailto:'+encodeURIComponent(v)+'?subject='+encodeURIComponent('Účtenka '+receiptNo(s)+' – '+(basketOf(s).length>1?'vánoční stromky':'vánoční stromek'))+'&body='+encodeURIComponent(receiptText(s))}
     else{var is=(cfg&&cfg.issuer)||{};var phone=v.replace(/\s+/g,'');if(!phone.startsWith('+')&&phone.length===9)phone='+420'+phone;
-      url='sms:'+phone+'?body='+encodeURIComponent(s.unpaid?'Účtenka '+receiptNo(s)+' za vánoční stromek ('+(is.name||'')+'). K úhradě '+kc(s.price)+' na účet '+((cfg&&cfg.account)||'')+', VS '+vs(s)+'. Účtenka s QR kódem k platbě: '+receiptUrl(s):'Účtenka '+receiptNo(s)+' za vánoční stromek, '+kc(s.price)+' ('+(is.name||'')+'). Účtenka k tisku: '+receiptUrl(s))}
+      url='sms:'+phone+'?body='+encodeURIComponent(s.unpaid?'Účtenka '+receiptNo(s)+' za '+(basketOf(s).length>1?'vánoční stromky':'vánoční stromek')+' ('+(is.name||'')+'). K úhradě '+kc(itemsTotal(basketOf(s)))+' na účet '+((cfg&&cfg.account)||'')+', VS '+vs(s)+'. Účtenka s QR kódem k platbě: '+receiptUrl(s):'Účtenka '+receiptNo(s)+' za '+(basketOf(s).length>1?'vánoční stromky':'vánoční stromek')+', '+kc(itemsTotal(basketOf(s)))+' ('+(is.name||'')+'). Účtenka k tisku: '+receiptUrl(s))}
     closeReceipt();window.location.href=url;}
   async function copyReceipt(){if(!rcSale||!sb)return;var s=await prepare(rcSale);if(!s)return;
     try{await navigator.clipboard.writeText(receiptText(s));toast('Účtenka zkopírována',true)}catch(e){toast('Kopírování se nepovedlo.',true)}}
@@ -348,12 +367,15 @@
   $('pay-cash').addEventListener('click',function(){sell('cash')});
   $('pay-card').addEventListener('click',function(){sell('card')});
   $('pay-qr').addEventListener('click',showQr);
+  $('sheet-add').addEventListener('click',addToCart);$('cart-pay').addEventListener('click',payCart);
+  $('cart-clear').addEventListener('click',function(){cart=[];renderCart()});
+  $('sheet-price').addEventListener('input',renderSheetCart);
   $('qr-paid').addEventListener('click',function(){sell('qr')});
   $('qr-back').addEventListener('click',function(){$('qr-img').textContent='';$('sheet-main').hidden=false;$('sheet-qr').hidden=true;$('sheet-cancel').hidden=false});
   document.querySelectorAll('[data-disc]').forEach(function(b){b.addEventListener('click',function(){if(!pending)return;var d=+b.dataset.disc;
-    $('sheet-price').value=d?Math.max(0,sheetPrice()-d):pending.full})});
-  $('sheet-cancel').addEventListener('click',closeSheet);$('sheet-back').addEventListener('click',function(){closeSheet();closeReceipt()});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('sheet').hidden)closeSheet();if(!$('rc-sheet').hidden)closeReceipt()}});
+    $('sheet-price').value=d?Math.max(0,sheetPrice()-d):pending.full;renderSheetCart()})});
+  $('sheet-cancel').addEventListener('click',cancelSheet);$('sheet-back').addEventListener('click',function(){if(!$('sheet').hidden)cancelSheet();closeReceipt()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('sheet').hidden)cancelSheet();if(!$('rc-sheet').hidden)closeReceipt()}});
   $('toast-undo').addEventListener('click',undo);
   $('day-pick').addEventListener('change',function(){$('start-cash').value='';$('counted-cash').value='';renderPrehled()});
   ['start-cash','counted-cash'].forEach(function(id){$(id).addEventListener('input',function(){var day=$('day-pick').value;renderUzaverka(day,sum(live().filter(function(s){return s.day===day})))})});

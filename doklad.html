@@ -38,7 +38,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
 </style>
 </head>
 <body>
-<p class="msg" id="msg">Načítám doklad…</p>
+<p class="msg" id="msg">Načítám účtenku…</p>
 <article class="paper" id="paper" hidden>
   <div>
     <h1>Účtenka</h1>
@@ -56,7 +56,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
   </div>
   <table>
     <thead><tr><th>Položka</th><th>Množství</th><th>Cena</th></tr></thead>
-    <tbody><tr><td id="item"></td><td>1 ks</td><td id="price"></td></tr></tbody>
+    <tbody id="items"></tbody>
   </table>
   <div class="total"><span>Celkem</span><span id="total"></span></div>
   <div class="topay" id="topay" hidden>
@@ -98,17 +98,20 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
   var is=s.issuer||{};var d=new Date(s.sold_at);
   var no='STROM'+String(d.getFullYear()).slice(2)+'-'+String(s.receipt_no).padStart(4,'0');
   document.title='Účtenka '+no;
-  $('no').textContent=no+' · prodejní doklad';
+  $('no').textContent=no+'';
   $('iss-name').textContent=is.name||'';$('iss-address').textContent=is.address||'';$('iss-ico').textContent=is.ico?'IČO: '+is.ico:'';
   $('date').textContent=d.toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-  $('item').textContent='Vánoční stromek – '+(TYPES[s.tree_type]||'')+', '+(SIZES[s.size]||'');
-  $('price').textContent=kc(s.price);$('total').textContent=kc(s.price);
+  var items=Array.isArray(s.items)&&s.items.length?s.items:[{tree_type:s.tree_type,size:s.size,price:s.price}];
+  items.forEach(function(it){var tr=document.createElement('tr');
+    [ 'Vánoční stromek – '+(TYPES[it.tree_type]||'')+', '+(SIZES[it.size]||''),'1 ks',kc(it.price)].forEach(function(t){var td=document.createElement('td');td.textContent=t;tr.appendChild(td)});
+    $('items').appendChild(tr)});
+  $('total').textContent=kc(s.price);
   if(s.unpaid&&s.account){
     var vs=String(d.getFullYear()).slice(2)+String(s.receipt_no).padStart(4,'0');var iban=toIban(s.account);
     $('pay').textContent='Zatím nezaplaceno.';$('topay').hidden=false;$('topay-amt').textContent=kc(s.price);
     $('topay-acc').textContent=s.account;$('topay-vs').textContent=vs;
     if(iban&&!/^CZ/i.test(s.account.replace(/\s/g,''))){$('topay-iban').textContent=iban.replace(/(.{4})/g,'$1 ').trim()}else{$('topay-iban-row').hidden=true}
-    if(iban){var spd='SPD*1.0*ACC:'+iban+'*AM:'+Number(s.price).toFixed(2)+'*CC:CZK*X-VS:'+vs+'*MSG:Vanocni stromek '+no;
+    if(iban){var spd='SPD*1.0*ACC:'+iban+'*AM:'+Number(s.price).toFixed(2)+'*CC:CZK*X-VS:'+vs+'*MSG:Vanocni '+(items.length>1?'stromky ':'stromek ')+no;
       var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
       sc.onload=function(){new window.QRCode($('qr'),{text:spd,width:340,height:340,correctLevel:window.QRCode.CorrectLevel.M})};document.head.appendChild(sc)}
   } else {

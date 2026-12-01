@@ -130,6 +130,9 @@ input.num-in{width:80px;text-align:right}
 .btn.danger{color:var(--red);border-color:var(--red-soft)}
 nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 nav.tabs a{font-size:13px;padding:10px 2px;position:relative}
+.cart{border:2px solid var(--gold)}
+.cart-row{grid-template-columns:1fr auto auto}
+.sheet-cart{margin:0;background:var(--gold-soft);border-radius:10px;padding:10px 12px;font-size:14px}
 .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;margin-left:4px;padding:0 5px;vertical-align:1px}
 .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
 .login-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:14px}
@@ -185,6 +188,12 @@ details.card summary{cursor:pointer;font-weight:600}
   <div id="offline" class="banner" hidden>Nejsi připojený k internetu nebo se nedaří spojit s databází. Prodeje se teď neukládají.</div>
 
   <section id="v-prodej" class="group" data-v>
+    <div id="cart" class="card cart" hidden>
+      <div class="big-line"><span class="label">Nákup více stromků</span><b id="cart-total"></b></div>
+      <div class="list" id="cart-list"></div>
+      <p class="note">Ťukni na další stromek, nebo dej Zaplatit. Vše bude na jedné účtence.</p>
+      <div class="grid2"><button class="btn ghost" type="button" id="cart-clear">Zrušit nákup</button><button class="btn gold" type="button" id="cart-pay">Zaplatit</button></div>
+    </div>
     <div id="sale-groups" class="group"><p class="empty">Načítám ceník…</p></div>
     <div class="card">
       <div class="label">Poslední prodeje</div>
@@ -320,6 +329,7 @@ details.card summary{cursor:pointer;font-weight:600}
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
   <h2 id="sheet-title"></h2>
   <div id="sheet-main" class="group">
+    <p id="sheet-cart" class="sheet-cart" hidden></p>
     <div class="field"><label for="sheet-price">Cena (Kč)</label><input type="number" inputmode="numeric" id="sheet-price" min="0"></div>
     <div class="disc" role="group" aria-label="Sleva">
       <button type="button" data-disc="50">−50 Kč</button>
@@ -331,6 +341,7 @@ details.card summary{cursor:pointer;font-weight:600}
       <button class="btn primary" type="button" id="pay-card">Kartou</button>
       <button class="btn qr" type="button" id="pay-qr">QR kód</button>
     </div>
+    <button class="btn ghost" type="button" id="sheet-add">+ Další stromek do stejného nákupu</button>
   </div>
   <div id="sheet-qr" class="qr-box" hidden>
     <div class="qr-img" id="qr-img" role="img" aria-label="QR kód pro platbu"></div>

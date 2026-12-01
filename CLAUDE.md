@@ -30,7 +30,8 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 - `index.html` + `app.js` – pokladna (jedna stránka, záložky Prodej / Rezerv. / Přehled / Sklad / Ceník přes `#hash`).
 - `sw.js` – service worker pokladny: mezipaměť aplikace (vlastní soubory síť-napřed s 2,5s fallbackem, CDN z mezipaměti; **data z databáze nikdy**), příjem push upozornění. Při změně obsahu shellu zvednout `CACHE` verzi.
 - `manifest.webmanifest`, `icon*.png/svg` – PWA, přidání na plochu.
-- `doklad.html` – veřejný doklad k tisku (čte přes RPC `stromky_receipt`); tlačítka Stáhnout PDF / Poslat PDF (Web Share se souborem, jen kde to prohlížeč umí) – PDF se připraví hned po načtení přes `html2pdf.js@0.10.1` z cdnjs, Vytisknout.
+- `doklad.html` – veřejný doklad k tisku (čte přes RPC `stromky_receipt`); tlačítka Stáhnout PDF / Poslat PDF (Web Share se souborem, jen kde to prohlížeč umí), Vytisknout.
+- `uctenka-pdf.js` – vlastní tvorba PDF účtenky bez knihoven: `UctenkaPDF.build(data)` nakreslí účtenku do canvasu (A4, 150 dpi, vč. QR k platbě) a vloží ji jako JPEG do ručně sestaveného PDF. Používá pokladna i `doklad.html`. (html2pdf a skrytý iframe dávaly v telefonu prázdné PDF – nepoužívat.)
 - `rezervace.html` – jen přesměrování na novou adresu.
 - `web/index.html` – veřejná rezervační stránka (samostatná, vlastní styly).
 - `supabase/functions/stromky-push/index.ts` – zdroj Edge Function (nasazená přes Supabase MCP, verify_jwt vypnuté).
@@ -63,7 +64,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 - Prodej na dvě ťuknutí (druh+výška → hotově / kartou / QR), slevy −50/−100, „Vrátit“ do 6 s (u nákupu smaže všechny položky), mazání prodeje s dvojím potvrzením.
 - Nákup více stromků: v okně prodeje „+ Další stromek do stejného nákupu“ → nahoře karta „Nákup více stromků“ (✕ odebrat, Zrušit nákup, Zaplatit). Platba (i QR) je za celý nákup, jedna účtenka s položkami; „Zaplaceno“ u nezaplaceného nákupu platí pro všechny položky. `stromky_receipt` vrací `items` + celkovou `price`.
-- Účtenka jako příloha: v okně účtenky „Poslat účtenku jako PDF“ → pokladna načte `doklad.html` ve skrytém iframe, ten vytvoří PDF (`window.__pdfFile`) → tlačítko „Odeslat PDF“ otevře sdílení telefonu (Web Share se souborem) a zkopíruje zadaný e-mail/telefon do schránky (příjemce nejde z webu předvyplnit). Dvě ťuknutí jsou nutná – sdílení musí zavolat čerstvé ťuknutí.
+- Účtenka jako příloha: v okně účtenky „Poslat účtenku jako PDF“ → pokladna vytvoří PDF (`uctenka-pdf.js`, < 1 s) a hned otevře sdílení telefonu (Web Share se souborem); zadaný e-mail/telefon zkopíruje do schránky (příjemce nejde z webu předvyplnit). Kdyby telefon sdílení odmítl (vypršelo ťuknutí), tlačítko se změní na „Odeslat PDF“ na druhé ťuknutí.
 - QR platba ve formátu SPD (IBAN se počítá z čísla účtu v Ceníku), „Zaplaceno“ potvrzuje prodávající ručně.
 - V celé aplikaci se používá jen slovo **účtenka** (ne „doklad“). Účtenky jen na vyžádání: číslo dokladu, odeslání e-mailem (mailto) nebo SMS (sms:) s odkazem na `doklad.html`, zrušení dokladu. Volba „Zákazník ještě nezaplatil“ nastaví `stromky_sales.unpaid = true` (a `pay = 'qr'`); doklad pak ukáže částku k úhradě, číslo účtu, IBAN, VS (= rok dvěma číslicemi + pořadí, např. 260003) a QR kód. V seznamu prodejů je u nezaplaceného prodeje tlačítko „Zaplaceno“.
 - Přehled dne a sezóny (hotově/karta/QR), CSV export evidence příjmů a odběrů, uzávěrka dne.

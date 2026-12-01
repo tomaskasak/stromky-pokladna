@@ -1,6 +1,6 @@
 // Pokladna: rychlé načítání z mezipaměti. Data z databáze se nikdy neukládají.
-const CACHE = 'pokladna-v7';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
+const CACHE = 'pokladna-v8';
+const SHELL = ['./', 'index.html', 'app.js', 'uctenka-pdf.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

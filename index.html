@@ -144,6 +144,8 @@ details.card summary{cursor:pointer;font-weight:600}
 .pday{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-weight:600;font-variant-numeric:tabular-nums}
 .pday button{appearance:none;border:0;background:var(--red-soft);color:var(--red);border-radius:999px;width:28px;height:28px;font:inherit;font-weight:700;cursor:pointer}
 .pday.past{opacity:.5}
+.rc-unpaid{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.rc-unpaid input{width:22px;height:22px;margin:2px 0 0;flex:none}
 .act-btns{display:flex;gap:14px;justify-content:flex-end}
 .type-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .type-head .left{font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -345,6 +347,8 @@ details.card summary{cursor:pointer;font-weight:600}
   <h2 id="rc-title">Účtenka</h2>
   <p id="rc-what" class="note"></p>
   <div id="rc-warn" class="banner" hidden>Nejdřív doplň v Ceníku jméno, adresu a IČO, aby byly na účtence.</div>
+  <label class="rc-unpaid"><input type="checkbox" id="rc-unpaid"><span><b>Zákazník ještě nezaplatil</b><br><span class="note">Na doklad přidám číslo účtu, variabilní symbol a QR kód k platbě.</span></span></label>
+  <div id="rc-unpaid-warn" class="banner" hidden>Nejdřív doplň v Ceníku číslo účtu.</div>
   <div class="field"><label for="rc-contact">E-mail nebo telefon zákazníka</label><input type="text" id="rc-contact" inputmode="email" autocomplete="off" placeholder="jan@email.cz nebo 777 123 456"></div>
   <button class="btn primary" type="button" id="rc-send" disabled>Odeslat</button>
   <div class="grid2">

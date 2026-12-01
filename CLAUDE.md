@@ -62,7 +62,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 - Prodej na dvě ťuknutí (druh+výška → hotově / kartou / QR), slevy −50/−100, „Vrátit“ do 6 s, mazání prodeje s dvojím potvrzením.
 - QR platba ve formátu SPD (IBAN se počítá z čísla účtu v Ceníku), „Zaplaceno“ potvrzuje prodávající ručně.
-- Účtenky jen na vyžádání: číslo dokladu, odeslání e-mailem (mailto) nebo SMS (sms:) s odkazem na `doklad.html`, zrušení dokladu.
+- Účtenky jen na vyžádání: číslo dokladu, odeslání e-mailem (mailto) nebo SMS (sms:) s odkazem na `doklad.html`, zrušení dokladu. Volba „Zákazník ještě nezaplatil“ nastaví `stromky_sales.unpaid = true` (a `pay = 'qr'`); doklad pak ukáže částku k úhradě, číslo účtu, IBAN, VS (= rok + číslo dokladu, např. 20260003) a QR kód. V seznamu prodejů je u nezaplaceného prodeje tlačítko „Zaplaceno“.
 - Přehled dne a sezóny (hotově/karta/QR), CSV export evidence příjmů a odběrů, uzávěrka dne.
 - Sklad po druzích, volné kusy na hlavní obrazovce (s rezervacemi).
 - Rezervace: plán po dnech („Připravit: …“), Vydat = prodej s cenou vč. příplatku, Zrušit/Smazat, výdejní dny a limit v záložce Rezerv., příplatky v Ceníku.

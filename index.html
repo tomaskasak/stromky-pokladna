@@ -361,7 +361,9 @@ details.card summary{cursor:pointer;font-weight:600}
   <label class="rc-unpaid"><input type="checkbox" id="rc-unpaid"><span><b>Zákazník ještě nezaplatil</b><br><span class="note">Na účtenku přidám číslo účtu, variabilní symbol a QR kód k platbě.</span></span></label>
   <div id="rc-unpaid-warn" class="banner" hidden>Nejdřív doplň v Ceníku číslo účtu.</div>
   <div class="field"><label for="rc-contact">E-mail nebo telefon zákazníka</label><input type="text" id="rc-contact" inputmode="email" autocomplete="off" placeholder="jan@email.cz nebo 777 123 456"></div>
-  <button class="btn primary" type="button" id="rc-send" disabled>Odeslat</button>
+  <button class="btn primary" type="button" id="rc-pdf">Poslat účtenku jako PDF</button>
+  <p id="rc-pdf-note" class="note" hidden></p>
+  <button class="btn ghost" type="button" id="rc-send" disabled>Poslat odkaz</button>
   <div class="grid2">
     <button class="btn ghost" type="button" id="rc-open">Účtenka / PDF</button>
     <button class="btn ghost" type="button" id="rc-copy">Kopírovat text</button>

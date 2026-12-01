@@ -137,8 +137,8 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
       document.body.classList.add('pdf');
       var blob=await window.html2pdf().set({margin:[10,10,10,10],image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff',useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from($('paper')).output('blob');
       document.body.classList.remove('pdf');
-      file=new File([blob],fname,{type:'application/pdf'});
-    }catch(e){document.body.classList.remove('pdf');note.textContent='PDF se nepodařilo připravit. Použij Vytisknout → Uložit jako PDF.';return}
+      file=new File([blob],fname,{type:'application/pdf'});window.__pdfFile=file;
+    }catch(e){window.__pdfError=true;document.body.classList.remove('pdf');note.textContent='PDF se nepodařilo připravit. Použij Vytisknout → Uložit jako PDF.';return}
     note.hidden=true;$('pdf-save').disabled=false;
     $('pdf-save').addEventListener('click',function(){var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)});
     if(navigator.canShare&&navigator.canShare({files:[file]})){var b=$('pdf-share');b.hidden=false;b.disabled=false;

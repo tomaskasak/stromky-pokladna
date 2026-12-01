@@ -7,7 +7,7 @@ Aplikace má dvě části:
 1. **Pokladna** (pro prodávající, s přihlášením) – prodej, sklad, přehledy, účtenky, rezervace.
 2. **Veřejná rezervace** (pro zákazníky, bez přihlášení) – zákazník si zamluví stromek na vybraný výdejní den.
 
-Uživatel (Tomáš) není programátor a pracuje hlavně z mobilu (Honor Magic9, Chrome). Po každé změně napsat česky a srozumitelně, co je hotové a co má vyzkoušet. Jazyk rozhraní: čeština, časové pásmo Europe/Prague.
+Uživatel (Tomáš) není programátor a pracuje hlavně z mobilu (Honor Magic9; pokladnu měl původně na ploše z Firefoxu, doporučeno Chrome). Po každé změně napsat česky a srozumitelně, co je hotové a co má vyzkoušet. Jazyk rozhraní: čeština, časové pásmo Europe/Prague.
 
 ## Adresy a služby
 
@@ -64,7 +64,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 - Prodej na dvě ťuknutí (druh+výška → hotově / kartou / QR), slevy −50/−100, „Vrátit“ do 6 s (u nákupu smaže všechny položky), mazání prodeje s dvojím potvrzením.
 - Nákup více stromků: v okně prodeje „+ Další stromek do stejného nákupu“ → nahoře karta „Nákup více stromků“ (✕ odebrat, Zrušit nákup, Zaplatit). Platba (i QR) je za celý nákup, jedna účtenka s položkami; „Zaplaceno“ u nezaplaceného nákupu platí pro všechny položky. `stromky_receipt` vrací `items` + celkovou `price`.
-- Účtenka jako příloha: v okně účtenky „Poslat účtenku jako PDF“ → pokladna vytvoří PDF (`uctenka-pdf.js`) → „Odeslat PDF“ otevře sdílení telefonu (Web Share, jen soubor, nic dalšího v tom ťuknutí – kopírování do schránky před sdílením vedlo na Tomášově Honoru k NotAllowedError). Když telefon PDF odmítne, nabídne se „Odeslat jako obrázek“ (JPEG téže účtenky). Kontakt se kopíruje samostatným tlačítkem „Kopírovat kontakt“ (příjemce nejde z webu předvyplnit). Číslo verze `APP_VER` je vidět dole v okně účtenky.
+- Účtenka jako příloha: v okně účtenky „Poslat účtenku jako PDF“ → pokladna vytvoří PDF (`uctenka-pdf.js`) → „Odeslat PDF“ otevře sdílení telefonu (Web Share, jen soubor, nic dalšího v tom ťuknutí – kopírování do schránky před sdílením vedlo na Tomášově Honoru k NotAllowedError). Když telefon PDF odmítne, nabídne se „Odeslat jako obrázek“ (JPEG téže účtenky). Kontakt se kopíruje samostatným tlačítkem „Kopírovat kontakt“ (příjemce nejde z webu předvyplnit). Číslo verze `APP_VER` je vidět dole v okně účtenky. **Firefox v Androidu soubory sdílet neumí** („Passing files is currently not supported“) – Tomáš měl pokladnu na ploše z Firefoxu; ve Firefoxu se ukáže vysvětlení a tlačítko „Otevřít pokladnu v Chrome“ (intent URL). Pokladnu používat z Chrome.
 - QR platba ve formátu SPD (IBAN se počítá z čísla účtu v Ceníku), „Zaplaceno“ potvrzuje prodávající ručně.
 - V celé aplikaci se používá jen slovo **účtenka** (ne „doklad“). Účtenky jen na vyžádání: číslo dokladu, odeslání e-mailem (mailto) nebo SMS (sms:) s odkazem na `doklad.html`, zrušení dokladu. Volba „Zákazník ještě nezaplatil“ nastaví `stromky_sales.unpaid = true` (a `pay = 'qr'`); doklad pak ukáže částku k úhradě, číslo účtu, IBAN, VS (= rok dvěma číslicemi + pořadí, např. 260003) a QR kód. V seznamu prodejů je u nezaplaceného prodeje tlačítko „Zaplaceno“.
 - Přehled dne a sezóny (hotově/karta/QR), CSV export evidence příjmů a odběrů, uzávěrka dne.

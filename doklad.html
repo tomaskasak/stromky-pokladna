@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Prodejní doklad</title>
+<title>Účtenka</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
 <style>
@@ -41,7 +41,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
 <p class="msg" id="msg">Načítám doklad…</p>
 <article class="paper" id="paper" hidden>
   <div>
-    <h1>Prodejní doklad</h1>
+    <h1>Účtenka</h1>
     <div class="no" id="no"></div>
   </div>
   <div class="block">
@@ -89,26 +89,26 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20p
     var m=x.match(/^(?:(\d{1,6})-)?(\d{2,10})\/(\d{4})$/);if(!m)return null;var bban=m[3]+(m[1]||'').padStart(6,'0')+m[2].padStart(10,'0');
     return 'CZ'+String(98n-(BigInt(bban+'123500')%97n)).padStart(2,'0')+bban}
   var id=new URLSearchParams(location.search).get('id');
-  if(!id||!/^[0-9a-f-]{36}$/i.test(id)){fail('Doklad nebyl nalezen. Zkontroluj odkaz.');return}
-  if(!window.supabase){fail('Doklad se nepodařilo načíst. Zkontroluj připojení k internetu.');return}
+  if(!id||!/^[0-9a-f-]{36}$/i.test(id)){fail('Účtenka nebyla nalezena. Zkontroluj odkaz.');return}
+  if(!window.supabase){fail('Účtenku se nepodařilo načíst. Zkontroluj připojení k internetu.');return}
   var sb=window.supabase.createClient('https://ajbxynzxdyqbfjhpdyot.supabase.co','sb_publishable_1cEe3dARe90wosDXiZmbLw_l1j1OI8H',{auth:{persistSession:false}});
   var r=await sb.rpc('stromky_receipt',{p_sale:id});
-  if(r.error){fail('Doklad se nepodařilo načíst. Zkus to prosím znovu.');return}
-  var s=r.data;if(!s||!s.receipt_no){fail('Doklad nebyl nalezen.');return}
+  if(r.error){fail('Účtenku se nepodařilo načíst. Zkus to prosím znovu.');return}
+  var s=r.data;if(!s||!s.receipt_no){fail('Účtenka nebyla nalezena.');return}
   var is=s.issuer||{};var d=new Date(s.sold_at);
-  var no=d.getFullYear()+'-'+String(s.receipt_no).padStart(4,'0');
-  document.title='Prodejní doklad č. '+no;
-  $('no').textContent='č. '+no;
+  var no='STROM'+String(d.getFullYear()).slice(2)+'-'+String(s.receipt_no).padStart(4,'0');
+  document.title='Účtenka '+no;
+  $('no').textContent=no+' · prodejní doklad';
   $('iss-name').textContent=is.name||'';$('iss-address').textContent=is.address||'';$('iss-ico').textContent=is.ico?'IČO: '+is.ico:'';
   $('date').textContent=d.toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:'numeric'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   $('item').textContent='Vánoční stromek – '+(TYPES[s.tree_type]||'')+', '+(SIZES[s.size]||'');
   $('price').textContent=kc(s.price);$('total').textContent=kc(s.price);
   if(s.unpaid&&s.account){
-    var vs=String(d.getFullYear())+String(s.receipt_no).padStart(4,'0');var iban=toIban(s.account);
+    var vs=String(d.getFullYear()).slice(2)+String(s.receipt_no).padStart(4,'0');var iban=toIban(s.account);
     $('pay').textContent='Zatím nezaplaceno.';$('topay').hidden=false;$('topay-amt').textContent=kc(s.price);
     $('topay-acc').textContent=s.account;$('topay-vs').textContent=vs;
     if(iban&&!/^CZ/i.test(s.account.replace(/\s/g,''))){$('topay-iban').textContent=iban.replace(/(.{4})/g,'$1 ').trim()}else{$('topay-iban-row').hidden=true}
-    if(iban){var spd='SPD*1.0*ACC:'+iban+'*AM:'+Number(s.price).toFixed(2)+'*CC:CZK*X-VS:'+vs+'*MSG:Vanocni stromek doklad '+no;
+    if(iban){var spd='SPD*1.0*ACC:'+iban+'*AM:'+Number(s.price).toFixed(2)+'*CC:CZK*X-VS:'+vs+'*MSG:Vanocni stromek '+no;
       var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
       sc.onload=function(){new window.QRCode($('qr'),{text:spd,width:340,height:340,correctLevel:window.QRCode.CorrectLevel.M})};document.head.appendChild(sc)}
   } else {

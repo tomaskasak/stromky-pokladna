@@ -66,7 +66,7 @@
       el('span',{cls:'chip '+(s.void?'void':s.unpaid?'void':s.pay),text:s.void?'storno':s.unpaid?'nezaplaceno':PAY[s.pay]}),
       el('span',{cls:'amt',text:kc(s.price)})]));
     var b=confirmBtn('Smazat','Opravdu smazat?',function(){deleteSale(s.id)});
-    var rb=null;if(!s.void){rb=el('button',{type:'button',cls:'linkbtn ok',text:s.receipt?'Doklad č. '+receiptNo(s):'Účtenka'});rb.addEventListener('click',function(){openReceipt(s)})}
+    var rb=null;if(!s.void){rb=el('button',{type:'button',cls:'linkbtn ok',text:s.receipt?'Účtenka '+receiptNo(s):'Účtenka'});rb.addEventListener('click',function(){openReceipt(s)})}
     var pb=null;if(s.unpaid&&!s.void){pb=confirmBtn('Zaplaceno','Opravdu zaplaceno?',function(){setUnpaid(s,false)});pb.classList.add('ok')}
     f.appendChild(el('div',{cls:'row actions'},[el('span'),el('span',{cls:'act-btns'},[pb,rb,b])]));return f}
   async function setUnpaid(s,v){if(!sb)return null;var patch={unpaid:v};if(v)patch.pay='qr';var r=await sb.from('stromky_sales').update(patch).eq('id',s.id);
@@ -293,8 +293,8 @@
   function csvDownload(name,rows){var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')}).join('\r\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name;
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);}
-  function exportSales(){var rows=[['Datum','Čas','Druh','Výška','Cena Kč','Platba','Prodávající','Storno']];
-    sales.slice().reverse().forEach(function(s){var d=new Date(s.at);rows.push([d.toLocaleDateString('cs-CZ'),pad(d.getHours())+':'+pad(d.getMinutes()),tName(s.type),sName(s.size),s.price,PAY[s.pay],s.by||'',s.void?'ano':''])});
+  function exportSales(){var rows=[['Datum','Čas','Druh','Výška','Cena Kč','Platba','Prodávající','Storno','Účtenka','Nezaplaceno']];
+    sales.slice().reverse().forEach(function(s){var d=new Date(s.at);rows.push([d.toLocaleDateString('cs-CZ'),pad(d.getHours())+':'+pad(d.getMinutes()),tName(s.type),sName(s.size),s.price,PAY[s.pay],s.by||'',s.void?'ano':'',s.receipt?receiptNo(s):'',s.unpaid?'ano':''])});
     csvDownload('evidence-prijmu-stromky.csv',rows)}
   function exportOdbery(){var com=(cfg&&cfg.commission)||{};var rows=[['Datum','Smrků','Jedlí','Provize Kč','Poznámka','Storno']];
     odbery.slice().reverse().forEach(function(o){rows.push([o.day.split('-').reverse().join('.'),o.smrk,o.jedle,o.smrk*(Number(com.smrk)||0)+o.jedle*(Number(com.jedle)||0),o.note,o.void?'ano':''])});
@@ -302,22 +302,22 @@
 
   /* ---------- účtenky ---------- */
   var rcSale=null;
-  function receiptNo(s){var y=new Date(s.at).getFullYear();return y+'-'+String(s.receipt).padStart(4,'0')}
+  function receiptNo(s){return 'STROM'+String(new Date(s.at).getFullYear()).slice(2)+'-'+String(s.receipt).padStart(4,'0')}
   function receiptUrl(s){return location.origin+location.pathname.replace(/[^\/]*$/,'')+'doklad.html?id='+encodeURIComponent(s.id)}
-  function vs(s){return String(new Date(s.at).getFullYear())+String(s.receipt).padStart(4,'0')}
+  function vs(s){return String(new Date(s.at).getFullYear()).slice(2)+String(s.receipt).padStart(4,'0')}
   function accLine(){var acc=(cfg&&cfg.account)||'';var ib=toIban(acc);return acc+(ib&&!/^CZ/i.test(acc.replace(/\s/g,''))?' (IBAN '+ib.replace(/(.{4})/g,'$1 ').trim()+')':'')}
   function receiptText(s){var is=(cfg&&cfg.issuer)||{};var d=new Date(s.at);
-    var payLines=s.unpaid?['K úhradě: '+kc(s.price),'Číslo účtu: '+accLine(),'Variabilní symbol: '+vs(s),'Zaplatit můžete i QR kódem na dokladu (odkaz níže).']:['Celkem: '+kc(s.price)+' (zaplaceno '+({cash:'hotově',card:'kartou',qr:'převodem přes QR'})[s.pay]+')'];
-    return ['PRODEJNÍ DOKLAD č. '+receiptNo(s),'',
+    var payLines=s.unpaid?['K úhradě: '+kc(s.price),'Číslo účtu: '+accLine(),'Variabilní symbol: '+vs(s),'Zaplatit můžete i QR kódem na účtence (odkaz níže).']:['Celkem: '+kc(s.price)+' (zaplaceno '+({cash:'hotově',card:'kartou',qr:'převodem přes QR'})[s.pay]+')'];
+    return ['ÚČTENKA '+receiptNo(s),'',
       'Prodávající: '+(is.name||''),is.address||'','IČO: '+(is.ico||''),'',
       'Datum prodeje: '+d.toLocaleDateString('cs-CZ')+' '+pad(d.getHours())+':'+pad(d.getMinutes()),
       'Položka: Vánoční stromek – '+tName(s.type)+', '+sName(s.size)+', 1 ks',
       'Cena: '+kc(s.price)].concat(payLines,['',
-      'Nejsem plátce DPH.','',(s.unpaid?'Doklad s QR kódem k platbě: ':'Doklad k tisku: ')+receiptUrl(s)]).join('\n')}
+      'Nejsem plátce DPH.','',(s.unpaid?'Účtenka s QR kódem k platbě: ':'Účtenka k tisku: ')+receiptUrl(s)]).join('\n')}
   function issuerOk(){var is=(cfg&&cfg.issuer)||{};return !!(is.name&&is.address&&is.ico)}
-  function openReceipt(s){rcSale=s;$('rc-title').textContent=s.receipt?'Doklad č. '+receiptNo(s):'Účtenka';
+  function openReceipt(s){rcSale=s;$('rc-title').textContent=s.receipt?'Účtenka '+receiptNo(s):'Účtenka';
     $('rc-what').textContent=tName(s.type)+' · '+sName(s.size)+' · '+kc(s.price);
-    $('rc-warn').hidden=issuerOk();$('rc-void').hidden=!s.receipt;$('rc-unpaid').checked=!!s.unpaid;$('rc-unpaid-warn').hidden=true;$('rc-void').textContent='Zrušit doklad';$('rc-void').dataset.armed='';$('rc-contact').value='';rcHint();
+    $('rc-warn').hidden=issuerOk();$('rc-void').hidden=!s.receipt;$('rc-unpaid').checked=!!s.unpaid;$('rc-unpaid-warn').hidden=true;$('rc-void').textContent='Zrušit účtenku';$('rc-void').dataset.armed='';$('rc-contact').value='';rcHint();
     $('rc-sheet').hidden=false;$('sheet-back').hidden=false;$('rc-contact').focus();}
   function closeReceipt(){rcSale=null;$('rc-sheet').hidden=true;$('sheet-back').hidden=true}
   function contactKind(v){v=v.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return 'email';if(/^\+?[\d\s]{9,16}$/.test(v))return 'sms';return null}
@@ -326,19 +326,19 @@
   async function prepare(s){var want=$('rc-unpaid').checked;if(want&&!toIban(cfg&&cfg.account)){$('rc-unpaid-warn').hidden=false;return null}
     if(want!==!!s.unpaid){s=await setUnpaid(s,want);if(!s)return null}return issue(s)}
   async function issue(s){if(s.receipt)return s;var r=await sb.rpc('stromky_issue_receipt',{p_sale:s.id});
-    if(r.error){toast('Číslo dokladu se nepodařilo přidělit. Zkontroluj internet.',true);return null}
+    if(r.error){toast('Číslo účtenky se nepodařilo přidělit. Zkontroluj internet.',true);return null}
     var c=Object.assign({},s,{receipt:r.data});scheduleLoad();return c}
   async function sendReceipt(){if(!rcSale||!sb)return;var v=$('rc-contact').value.trim();var k=contactKind(v);if(!k)return;
     var s=await prepare(rcSale);if(!s)return;var url;
-    if(k==='email'){url='mailto:'+encodeURIComponent(v)+'?subject='+encodeURIComponent('Účtenka za vánoční stromek č. '+receiptNo(s))+'&body='+encodeURIComponent(receiptText(s))}
+    if(k==='email'){url='mailto:'+encodeURIComponent(v)+'?subject='+encodeURIComponent('Účtenka '+receiptNo(s)+' – vánoční stromek')+'&body='+encodeURIComponent(receiptText(s))}
     else{var is=(cfg&&cfg.issuer)||{};var phone=v.replace(/\s+/g,'');if(!phone.startsWith('+')&&phone.length===9)phone='+420'+phone;
-      url='sms:'+phone+'?body='+encodeURIComponent(s.unpaid?'Vánoční stromek, doklad č. '+receiptNo(s)+' ('+(is.name||'')+'). K úhradě '+kc(s.price)+' na účet '+((cfg&&cfg.account)||'')+', VS '+vs(s)+'. Doklad s QR kódem k platbě: '+receiptUrl(s):'Účtenka za vánoční stromek č. '+receiptNo(s)+', '+kc(s.price)+' ('+(is.name||'')+'). Doklad k tisku: '+receiptUrl(s))}
+      url='sms:'+phone+'?body='+encodeURIComponent(s.unpaid?'Účtenka '+receiptNo(s)+' za vánoční stromek ('+(is.name||'')+'). K úhradě '+kc(s.price)+' na účet '+((cfg&&cfg.account)||'')+', VS '+vs(s)+'. Účtenka s QR kódem k platbě: '+receiptUrl(s):'Účtenka '+receiptNo(s)+' za vánoční stromek, '+kc(s.price)+' ('+(is.name||'')+'). Účtenka k tisku: '+receiptUrl(s))}
     closeReceipt();window.location.href=url;}
   async function copyReceipt(){if(!rcSale||!sb)return;var s=await prepare(rcSale);if(!s)return;
     try{await navigator.clipboard.writeText(receiptText(s));toast('Účtenka zkopírována',true)}catch(e){toast('Kopírování se nepovedlo.',true)}}
   async function cancelReceipt(){if(!rcSale||!sb)return;var b=$('rc-void');
-    if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Opravdu zrušit doklad č. '+receiptNo(rcSale)+'?';return}
-    var r=await sb.rpc('stromky_cancel_receipt',{p_sale:rcSale.id});closeReceipt();toast(r.error?'Doklad se nepodařilo zrušit.':'Doklad zrušen',true);scheduleLoad()}
+    if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Opravdu zrušit účtenku '+receiptNo(rcSale)+'?';return}
+    var r=await sb.rpc('stromky_cancel_receipt',{p_sale:rcSale.id});closeReceipt();toast(r.error?'Účtenku se nepodařilo zrušit.':'Účtenka zrušena',true);scheduleLoad()}
   async function openPrintable(){if(!rcSale||!sb)return;var s=await prepare(rcSale);if(!s)return;window.open(receiptUrl(s),'_blank')}
 
   /* ---------- události ---------- */

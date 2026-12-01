@@ -341,24 +341,27 @@
   var pdfFile=null,pdfBusy=false;
   function resetPdf(){pdfFile=null;pdfBusy=false;var b=$('rc-pdf');b.disabled=false;b.textContent='Poslat účtenku jako PDF';$('rc-pdf-note').hidden=true}
   function pdfNote(t){var n=$('rc-pdf-note');n.textContent=t;n.hidden=!t}
-  function saveFile(f){var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000)}
   async function sharePdf(f,s){var title='Účtenka '+receiptNo(s);
-    if(!(navigator.canShare&&navigator.canShare({files:[f]}))){saveFile(f);pdfNote('Tento prohlížeč neumí sdílet soubor – PDF se uložilo do telefonu.');return true}
-    try{await navigator.share({files:[f],title:title,text:title+' – vánoční stromky ('+(((cfg&&cfg.issuer)||{}).name||'')+')'});return true}
-    catch(e){if(e&&e.name==='AbortError')return true;return false}}
+    if(!navigator.share)return 'Tento prohlížeč neumí sdílet (chybí navigator.share). Pošli zatím odkaz tlačítkem níž.';
+    var cs='?';try{cs=navigator.canShare?String(navigator.canShare({files:[f]})):'není'}catch(e){cs='chyba '+e.name}
+    try{await navigator.share({files:[f],title:title});return ''}
+    catch(e){if(e&&e.name==='AbortError')return '';
+      if(e&&e.name==='NotAllowedError')return 'again';
+      try{await navigator.share({files:[f]});return ''}catch(e2){if(e2&&e2.name==='AbortError')return '';if(e2&&e2.name==='NotAllowedError')return 'again';
+        return 'Sdílení souboru se nepovedlo ('+(e2&&e2.name||'?')+', canShare: '+cs+'). Pošli zatím odkaz tlačítkem níž.'}}}
   async function pdfClick(){if(!rcSale||!sb||pdfBusy)return;var b=$('rc-pdf');
     var v=$('rc-contact').value.trim();var copied=false;
     if(v){try{await navigator.clipboard.writeText(contactKind(v)==='sms'?v.replace(/\s+/g,''):v);copied=true}catch(e){}}
     var hint=copied?'Adresa / číslo zákazníka je zkopírované – v aplikaci ho vlož do příjemce (podrž prst → Vložit).':'';
-    if(pdfFile){var ok=await sharePdf(pdfFile.file,pdfFile.sale);pdfNote(ok?hint:'Sdílení se nepovedlo.');return}
+    if(pdfFile){var r=await sharePdf(pdfFile.file,pdfFile.sale);pdfNote(r==='again'?'Ťukni ještě jednou na Odeslat PDF.':(r||hint));return}
     pdfBusy=true;b.disabled=true;b.textContent='Připravuji PDF…';pdfNote('');
     try{var s=await prepare(rcSale);if(!s)throw 0;var items=basketOf(s);
       var f=await window.UctenkaPDF.build({receipt:s.receipt,soldAt:s.at,issuer:(cfg&&cfg.issuer)||{},items:items.map(function(x){return {type:x.type,size:x.size,price:x.price}}),pay:s.pay,unpaid:s.unpaid,account:(cfg&&cfg.account)||''});
       pdfFile={file:f,sale:s};
-    }catch(e){pdfBusy=false;b.disabled=false;b.textContent='Poslat účtenku jako PDF';pdfNote('PDF se nepodařilo připravit. Zkontroluj internet nebo pošli odkaz.');return}
-    pdfBusy=false;b.disabled=false;b.textContent='Odeslat PDF znovu';
-    var ok=await sharePdf(pdfFile.file,pdfFile.sale);
-    if(!ok){b.textContent='Odeslat PDF';pdfNote('PDF je připravené – ťukni na Odeslat PDF a vyber aplikaci (Gmail, WhatsApp…). '+hint)}else pdfNote(hint)}
+    }catch(e){pdfBusy=false;b.disabled=false;b.textContent='Poslat účtenku jako PDF';pdfNote('PDF se nepodařilo připravit'+(e&&e.name?' ('+e.name+')':'')+'. Zkontroluj internet nebo pošli odkaz.');return}
+    pdfBusy=false;b.disabled=false;b.textContent='Odeslat PDF';
+    var r=await sharePdf(pdfFile.file,pdfFile.sale);
+    pdfNote(r==='again'?'PDF je připravené – ťukni na Odeslat PDF a vyber aplikaci (Gmail, WhatsApp…). '+hint:(r||hint))}
   function closeReceipt(){resetPdf();rcSale=null;$('rc-sheet').hidden=true;$('sheet-back').hidden=true}
   function contactKind(v){v=v.trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return 'email';if(/^\+?[\d\s]{9,16}$/.test(v))return 'sms';return null}
   function rcHint(){var k=contactKind($('rc-contact').value);var b=$('rc-send');b.disabled=!k||!issuerOk();

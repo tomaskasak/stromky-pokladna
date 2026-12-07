@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A3527">
 <meta property="og:url" content="https://vanocni-stromky-svoboda.onrender.com/">
 <meta property="og:title" content="Rezervace vánočního stromku">
-<meta property="og:description" content="Smrky a jedle od místního pěstitele. Vyberte stromek a den, kdy si pro něj přijdete.">
+<meta property="og:description" content="Smrky a jedle od místního pěstitele. Jedlí je omezené množství – rezervujte včas. Vyberte stromek a den, kdy si pro něj přijdete.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
@@ -85,6 +85,8 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .extra:has(input:checked){border-color:var(--pine);background:#EEF4EF}
 .order-note{background:var(--gold-soft);border-radius:14px;padding:12px 14px;font-size:15px}
 .order-note b{color:var(--pine)}
+.order-note.limited{background:var(--red-soft);border:1.5px solid var(--red)}
+.order-note.limited b{color:var(--red)}
 .err{background:var(--red-soft);color:var(--red);border-radius:12px;padding:12px 14px;font-weight:600}
 .done{background:var(--paper);border:2px solid var(--pine);border-radius:18px;padding:24px 20px;display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
 .done h2{font-family:var(--f-display);font-size:26px;margin:0}
@@ -127,6 +129,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
       </div>
       <div class="thumbs" id="thumbs" hidden></div>
       <p class="small" id="type-note">Smrk krásně voní, jedle déle vydrží a nepíchá.</p>
+      <div class="order-note limited"><b>Jedlí je letos omezené množství.</b> Pokud chcete jedli, rezervujte si ji raději včas – až dojdou, další už nebudou.</div>
       <div class="order-note"><b>Potřebujete stromek vyšší než 230 cm?</b> Rádi vám ho objednáme. Domluvte se s námi na telefonu 705 919 580.</div>
     </div>
 

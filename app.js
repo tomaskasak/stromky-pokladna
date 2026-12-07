@@ -5,7 +5,7 @@
   var TYPES=[{k:'smrk',n:'Smrk stříbrný'},{k:'jedle',n:'Jedle kavkazská'}];
   var SIZES=[{k:'s',n:'do 150 cm'},{k:'m',n:'150–200 cm'},{k:'l',n:'200–230 cm'},{k:'xl',n:'nad 230 cm'}];
   var PAY={cash:'hotově',card:'karta',qr:'QR'};
-  var APP_VER='14', CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[], cuts=[];
+  var APP_VER='15', CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[], cuts=[];
   var $=function(id){return document.getElementById(id)};
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a]);}
     (kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e;}
@@ -181,7 +181,8 @@
   function cutRow(c){var cb=el('input',{type:'checkbox','aria-label':'Nařezáno'});cb.checked=c.done;
     cb.addEventListener('change',function(){setCut(c,cb.checked)});
     var del=confirmBtn('Smazat','Opravdu smazat?',function(){delCut(c.id)});
-    return el('div',{cls:'cut-row'+(c.done?' done':'')},[el('label',{cls:'cut-main'},[cb,el('span',{cls:'what'},[cutName(c),c.note?el('small',{text:c.note}):null])]),del])}
+    var tel=null;if(c.phone){tel=el('a',{cls:'cut-tel',href:'tel:'+c.phone.replace(/[^\d+]/g,''),text:'📞 '+c.phone})}
+    return el('div',{cls:'cut-row'+(c.done?' done':'')},[el('div',{cls:'cut-main'},[cb,el('span',{cls:'what'},[cutName(c),c.note?el('small',{text:c.note}):null,tel])]),del])}
   function renderCuts(){var box=$('cut-list');if(!box)return;box.textContent='';
     var open=cuts.filter(function(c){return !c.done}),done=cuts.filter(function(c){return c.done}).sort(function(a,b){return (b.doneAt||'')<(a.doneAt||'')?-1:1});
     if(!open.length)box.appendChild(el('p',{cls:'empty',text:'Nic k řezání. Přidej stromek níž.'}));
@@ -193,9 +194,9 @@
     var dl=$('cut-done-list');dl.textContent='';done.forEach(function(c){dl.appendChild(cutRow(c))});
     if(done.length){var clr=confirmBtn('Smazat všechny nařezané','Opravdu smazat všechny?',clearDoneCuts);dl.appendChild(el('div',{cls:'cut-clear'},[clr]))}}
   async function addCut(){if(!sb)return;var q=Math.min(50,Math.max(1,num('cut-qty')||1));
-    var row={tree_type:$('cut-type').value,size:$('cut-size').value,qty:q,extra:$('cut-extra').checked,note:$('cut-note').value.trim().slice(0,200)};
-    var tmp={id:'tmp'+Date.now(),type:row.tree_type,size:row.size,qty:q,extra:row.extra,note:row.note,done:false};cuts.push(tmp);renderCuts();
-    $('cut-note').value='';$('cut-qty').value='1';$('cut-extra').checked=false;
+    var row={tree_type:$('cut-type').value,size:$('cut-size').value,qty:q,extra:$('cut-extra').checked,note:$('cut-note').value.trim().slice(0,200),phone:$('cut-phone').value.trim().slice(0,30)};
+    var tmp={id:'tmp'+Date.now(),type:row.tree_type,size:row.size,qty:q,extra:row.extra,note:row.note,phone:row.phone,done:false};cuts.push(tmp);renderCuts();
+    $('cut-note').value='';$('cut-phone').value='';$('cut-qty').value='1';$('cut-extra').checked=false;
     var r=await sb.from('stromky_narezat').insert(row);if(r.error){cuts=cuts.filter(function(c){return c!==tmp});renderCuts();toast('Nepodařilo se uložit. Zkontroluj internet.',true);return}
     toast('Přidáno do seznamu k řezání',true);scheduleLoad()}
   async function setCut(c,v){c.done=v;c.doneAt=v?new Date().toISOString():null;renderCuts();if(!sb||String(c.id).startsWith('tmp'))return;
@@ -269,7 +270,7 @@
     setOffline(false);cfg=res[0].data;sales=(res[1].data||[]).map(mapSale);
     odbery=(res[2].data||[]).map(function(o){return {id:o.id,day:String(o.odber_day),smrk:Number(o.smrk)||0,jedle:Number(o.jedle)||0,note:o.note||'',void:!!o.is_void}});
     days={};(res[3].data||[]).forEach(function(d){days[String(d.day)]=d});
-    cuts=(res[5].data||[]).map(function(c){return {id:c.id,type:c.tree_type,size:c.size,qty:Number(c.qty)||1,extra:!!c.extra,note:c.note||'',done:!!c.done,doneAt:c.done_at||null}});
+    cuts=(res[5].data||[]).map(function(c){return {id:c.id,type:c.tree_type,size:c.size,qty:Number(c.qty)||1,extra:!!c.extra,note:c.note||'',phone:c.phone||'',done:!!c.done,doneAt:c.done_at||null}});
     var prevIds=rezIds;rez=(res[4].data||[]).map(function(r){return {id:r.id,code:r.code,type:r.tree_type,size:r.size,day:String(r.pickup_day),name:r.name,phone:r.phone,note:r.note||'',status:r.status,extra:!!r.extra}});
     rezIds={};rez.forEach(function(r){rezIds[r.id]=1});
     if(prevIds){rez.forEach(function(r){if(!prevIds[r.id]&&r.status==='active')notifyRez(r)})}

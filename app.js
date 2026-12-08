@@ -5,7 +5,7 @@
   var TYPES=[{k:'smrk',n:'Smrk stříbrný'},{k:'jedle',n:'Jedle kavkazská'}];
   var SIZES=[{k:'s',n:'do 150 cm'},{k:'m',n:'150–200 cm'},{k:'l',n:'200–230 cm'},{k:'xl',n:'nad 230 cm'}];
   var PAY={cash:'hotově',card:'karta',qr:'QR'};
-  var APP_VER='15', CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[], cuts=[];
+  var APP_VER='16', CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false, cart=[], cuts=[];
   var $=function(id){return document.getElementById(id)};
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a]);}
     (kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e;}
@@ -204,7 +204,13 @@
   async function delCut(id){cuts=cuts.filter(function(c){return c.id!==id});renderCuts();if(!sb)return;var r=await sb.from('stromky_narezat').delete().eq('id',id);if(r.error)toast('Nepodařilo se smazat.',true);scheduleLoad()}
   async function clearDoneCuts(){var ids=cuts.filter(function(c){return c.done&&!String(c.id).startsWith('tmp')}).map(function(c){return c.id});cuts=cuts.filter(function(c){return !c.done});renderCuts();
     if(!sb||!ids.length)return;var r=await sb.from('stromky_narezat').delete().in('id',ids);if(r.error)toast('Nepodařilo se smazat.',true);scheduleLoad()}
-  function renderRez(){renderCuts();renderPdays();renderNotifBtn();var box=$('rez-days');box.textContent='';var td=todayKey();
+  function renderRezTypes(){var closed=(cfg&&Array.isArray(cfg.reserve_closed))?cfg.reserve_closed:[];
+    TYPES.forEach(function(t){var cb=$('rz-'+t.k);if(cb&&document.activeElement!==cb)cb.checked=closed.indexOf(t.k)<0})}
+  async function saveRezTypes(){if(!sb)return;var closed=TYPES.filter(function(t){return !$('rz-'+t.k).checked}).map(function(t){return t.k});
+    var r=await sb.from('stromky_config').update({reserve_closed:closed,updated_at:new Date().toISOString()}).eq('id','main');
+    if(r.error){toast('Nastavení se neuložilo.',true);renderRezTypes();return}if(cfg)cfg.reserve_closed=closed;
+    toast(closed.length?'Rezervace vypnuté pro: '+closed.map(function(k){return tName(k).split(' ')[0]}).join(', '):'Rezervace zapnuté pro všechny druhy',true);scheduleLoad()}
+  function renderRez(){renderRezTypes();renderCuts();renderPdays();renderNotifBtn();var box=$('rez-days');box.textContent='';var td=todayKey();
     var act=rez.filter(function(r){return r.status!=='cancelled'||r.day>=td});
     var upcoming={};act.forEach(function(r){if(r.day>=td){(upcoming[r.day]=upcoming[r.day]||[]).push(r)}});
     var keys=Object.keys(upcoming).sort();
@@ -260,7 +266,7 @@
   function setOffline(on){$('offline').hidden=!on}
   async function load(){if(!sb)return;
     var res=await Promise.all([
-      sb.from('stromky_config').select('prices,buy,stock,account,commission,issuer,pickup_days,max_per_day,extra_fee').eq('id','main').maybeSingle(),
+      sb.from('stromky_config').select('prices,buy,stock,account,commission,issuer,pickup_days,max_per_day,extra_fee,reserve_closed').eq('id','main').maybeSingle(),
       sb.from('stromky_sales').select('*').order('sold_at',{ascending:false}).limit(5000),
       sb.from('stromky_odbery').select('*').order('odber_day',{ascending:false}).order('created_at',{ascending:false}).limit(500),
       sb.from('stromky_days').select('*').limit(200),
@@ -473,6 +479,7 @@
   $('pday-add').addEventListener('click',function(){var v=$('pday-new').value;if(!v)return;if(pdraft==null)pdraft=((cfg&&cfg.pickup_days)||[]).slice();if(pdraft.indexOf(v)<0)pdraft.push(v);$('pday-new').value='';renderPdays()});
   $('pday-save').addEventListener('click',savePdays);
   $('cut-add').addEventListener('click',addCut);
+  TYPES.forEach(function(t){$('rz-'+t.k).addEventListener('change',saveRezTypes)});
   $('copy-public').addEventListener('click',async function(){try{await navigator.clipboard.writeText(publicUrl());toast('Odkaz zkopírován',true)}catch(e){toast('Kopírování se nepovedlo.',true)}});
   $('public-url').textContent=publicUrl();
   sb.auth.getSession().then(function(r){if(r.data&&r.data.session)start();else showLogin()});

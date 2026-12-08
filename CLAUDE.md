@@ -48,7 +48,7 @@ Bez build kroku: čisté HTML + JS, knihovny z CDN (`@supabase/supabase-js@2.45.
 
 ## Databáze (tabulky)
 
-- `stromky_config` (jeden řádek `id='main'`): `prices` {smrk/jedle: {s,m,l,xl}}, `buy` (nákupní cena za kus), `stock` {smrk: n, jedle: n} (celkem nakoupeno, bez výšek; starý formát po výškách se sčítá), `account` (číslo účtu pro QR), `commission` (provize od druhého prodejce za kus), `issuer` {name, address, ico} na účtenku, `pickup_days` (seznam výdejních dnů rezervací), `max_per_day`, `extra_fee` {s,m,l,xl} příplatek za „hustší a hezčí“ kus.
+- `stromky_config` (jeden řádek `id='main'`): `prices` {smrk/jedle: {s,m,l,xl}}, `buy` (nákupní cena za kus), `stock` {smrk: n, jedle: n} (celkem nakoupeno, bez výšek; starý formát po výškách se sčítá), `account` (číslo účtu pro QR), `commission` (provize od druhého prodejce za kus), `issuer` {name, address, ico} na účtenku, `pickup_days` (seznam výdejních dnů rezervací), `max_per_day`, `extra_fee` {s,m,l,xl} příplatek za „hustší a hezčí“ kus. `reserve_closed` (pole druhů, které se už nedají rezervovat, např. ["jedle"]; přepínač v záložce Rezerv. → „Co si zákazníci můžou rezervovat“; `stromky_reserve` je odmítne chybou `rezervace_uzavreny`, `stromky_public_offer` vrací `closed`, web u druhu ukáže „Jen na místě, bez rezervace“ a vysvětlení).
 - `stromky_sales`: `tree_type` smrk|jedle, `size` s|m|l|xl (= do 150 / 150–200 / 200–230 / nad 230 cm), `price`, `pay` cash|card|qr, `sold_at`, `sale_day`, `seller`, `is_void`, `receipt_no` (pořadové číslo – **dostane ho automaticky každý prodej** triggerem `stromky_sales_number`, chronologicky; sekvence `stromky_receipt_seq`, zobrazuje se jako `STROM26-0001` = STROM + rok dvěma číslicemi + pořadí; po smazání posledního se číslo znovu použije), `receipt_at` (= účtenka vydána zákazníkovi; zrušení účtenky maže jen tohle, číslo zůstává), `basket_id` (nákup více stromků – všechny položky mají stejné `basket_id` i `receipt_no`, jedna účtenka).
 - `stromky_reservations`: `code` (4 znaky), typ, výška, `pickup_day`, `name`, `phone` (+420…), `note`, `extra` (hustší a hezčí kus), `status` active|done|cancelled, `sale_id`. Max 3 aktivní na telefon, limit na den `max_per_day`, rezervace jen na `pickup_days`. Propadlé = aktivní s dnem v minulosti (uvolní se do skladu).
 - `stromky_odbery`: odběry druhého prodejce (smrků, jedlí, poznámka) → provize podle `commission`. Do skladu se nepočítají.
@@ -80,7 +80,7 @@ Letáky, ceníky A4, nápis STROMKY, šipka a cedule „V nepřítomnosti volejt
 ## Stav a otevřené věci
 
 - Aktuální ceny (Kč): smrk 380 / 490 / 690 / 990, jedle 490 / 690 / 1 090 / 1 490 (do 150 / 150–200 / 200–230 / nad 230 cm). Příplatek hustší a hezčí: 100 Kč do 150 cm, 150 Kč od 150 cm.
-- Výdejní dny rezervací: 4., 5., 11., 12., 18., 19. a 22. 12., limit 15 na den.
+- Výdejní dny rezervací: 4., 5., 11., 12., 18., 19. a 22. 12., limit 15 na den. Od 8. 12. se **jedle už nerezervují** (malá dostupnost), jen smrky; stávající rezervace jedlí platí.
 - V `stromky_reservations` zůstal testovací řádek s kódem `TEST` (stav zrušeno) – smazat.
 - Fotky smrku a jedle pro rezervační stránku zatím chybí (místo nich ilustrace; pole `PHOTOS` ve `web/index.html`, obrázky do `web/foto/`). Jednu fotku použít i jako `og:image`.
 - Push upozornění zatím nemá zapnuté žádné zařízení – ověřit na Tomášově telefonu.

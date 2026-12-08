@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A3527">
 <meta property="og:url" content="https://vanocni-stromky-svoboda.onrender.com/">
 <meta property="og:title" content="Rezervace vánočního stromku">
-<meta property="og:description" content="Smrky a jedle od místního pěstitele. Jedlí je omezené množství – rezervujte včas. Vyberte stromek a den, kdy si pro něj přijdete.">
+<meta property="og:description" content="Smrky a jedle od místního pěstitele. Rezervace smrků online – vyberte stromek a den, kdy si pro něj přijdete.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
@@ -129,7 +129,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
       </div>
       <div class="thumbs" id="thumbs" hidden></div>
       <p class="small" id="type-note">Smrk krásně voní, jedle déle vydrží a nepíchá.</p>
-      <div class="order-note limited"><b>Jedlí je letos omezené množství.</b> Pokud chcete jedli, rezervujte si ji raději včas – až dojdou, další už nebudou.</div>
+      <div class="order-note limited" id="jedle-note"><b>Jedlí je letos omezené množství.</b> Pokud chcete jedli, rezervujte si ji raději včas – až dojdou, další už nebudou.</div>
       <div class="order-note"><b>Potřebujete stromek vyšší než 230 cm?</b> Rádi vám ho objednáme. Domluvte se s námi na telefonu 705 919 580.</div>
     </div>
 
@@ -194,10 +194,14 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
     var th=$('thumbs');th.textContent='';var list=state.type?PHOTOS[state.type].slice(1):[];
     list.forEach(function(src){th.appendChild(el('img',{src:src,alt:TYPES[state.type]+' – ukázka',loading:'lazy'}))});th.hidden=!list.length;}
 
-  function renderTypes(){['smrk','jedle'].forEach(function(t){var pr=offer&&offer.prices&&offer.prices[t]||{};var min=Math.min.apply(null,SIZES.map(function(s){return pr[s.k]||Infinity}));
+  function isClosed(t){return !!(offer&&Array.isArray(offer.closed)&&offer.closed.indexOf(t)>=0)}
+  function renderNote(){var n=$('jedle-note');if(!isClosed('jedle'))return;n.textContent='';
+    n.appendChild(el('b',{text:'Jedle už nerezervujeme.'}));n.appendChild(document.createTextNode(' Pro velký zájem a malou dostupnost vám už nemůžeme slíbit dodání. Pokud je ještě budeme mít, koupíte je přímo na místě. Rezervovat můžete smrky.'))}
+  function renderTypes(){renderNote();['smrk','jedle'].forEach(function(t){if(isClosed(t)&&state.type===t){state.type=null;state.size=null}var pr=offer&&offer.prices&&offer.prices[t]||{};var min=Math.min.apply(null,SIZES.map(function(s){return pr[s.k]||Infinity}));
     $('from-'+t).textContent=isFinite(min)?'od '+kc(min):'';var left=offer&&offer.left?offer.left[t]:null;var l=$('left-'+t);
     var btn=document.querySelector('[data-type="'+t+'"]');btn.setAttribute('aria-pressed',state.type===t?'true':'false');
-    if(left===0){l.textContent='Vyprodáno';l.className='left low';btn.disabled=true}
+    if(isClosed(t)){l.textContent='Jen na místě, bez rezervace';l.className='left low';btn.disabled=true}
+    else if(left===0){l.textContent='Vyprodáno';l.className='left low';btn.disabled=true}
     else if(left!=null&&left<=10){l.textContent='Zbývá posledních '+left+' ks';l.className='left low';btn.disabled=false}
     else{l.textContent='';btn.disabled=false}})}
 
@@ -225,7 +229,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
     document.querySelectorAll('.day').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.day===state.day?'true':'false')});
     if(state.type&&state.size&&state.day)summaryRows($('summary'));$('submit').disabled=!valid()||busy}
 
-  var ERR={vyprodano:'Tento druh je bohužel už vyprodaný. Zkuste prosím druhý.',neplatny_den:'Tento den už rezervace nepřijímáme. Vyberte prosím jiný.',den_plny:'Tento den je už plně obsazený. Vyberte prosím jiný.',neplatny_telefon:'Zkontrolujte prosím telefonní číslo.',chybi_jmeno:'Vyplňte prosím jméno.',moc_rezervaci:'Na toto číslo už máte 3 rezervace. Pro víc stromků nám prosím zavolejte.'};
+  var ERR={rezervace_uzavreny:'Tento druh už bohužel nerezervujeme. Rezervovat můžete smrky.',vyprodano:'Tento druh je bohužel už vyprodaný. Zkuste prosím druhý.',neplatny_den:'Tento den už rezervace nepřijímáme. Vyberte prosím jiný.',den_plny:'Tento den je už plně obsazený. Vyberte prosím jiný.',neplatny_telefon:'Zkontrolujte prosím telefonní číslo.',chybi_jmeno:'Vyplňte prosím jméno.',moc_rezervaci:'Na toto číslo už máte 3 rezervace. Pro víc stromků nám prosím zavolejte.'};
   async function submit(e){e.preventDefault();if(!valid()||busy||!sb)return;if($('web').value){return}
     busy=true;$('submit').disabled=true;$('submit').textContent='Odesílám…';$('err').hidden=true;
     var r=await sb.rpc('stromky_reserve',{p_type:state.type,p_size:state.size,p_day:state.day,p_name:$('name').value.trim(),p_phone:$('phone').value.trim(),p_note:$('note').value.trim(),p_extra:!!state.extra});
